@@ -1,0 +1,298 @@
+# SPEC — 착귀갑사-연 (捉鬼甲士·緣) 저장소 규칙서
+
+> 이 문서는 피클·제미나이·챗GPT 등 **여러 AI와 사람이 같은 저장소를 함께 고칠 때 지키는 공용 규칙**이다.
+> 코드를 고치기 전에 이 문서를 끝까지 읽고, 고친 뒤에는 아래 「검수 체크리스트」를 그대로 밟는다.
+> 기준 판: **`[v63.4]`**(2026-12-14 단일 HTML)를 기능 변경 없이 파일만 나눈 상태.
+
+---
+
+## 0. 가장 중요 — 연결 방식 (여기부터 읽는다)
+
+이 저장소는 **ES 모듈이 아니다.**  빌드 도구도 없다.
+
+- `index.html` 이 `<script src="js/….js?v=63.4"></script>` 를 **위에서 아래 순서대로** 불러온다.
+- 각 파일은 **클래식 스크립트**(classic script)이므로, 파일 안에서 `function`·`const`·`let`·`var` 로 선언한 것은
+  **전부 전역 스코프(전역 렉시컬 환경 + window)** 를 공유한다. 다른 js 파일에서 그대로 이름만 쓰면 된다.
+- 따라서 **`import` / `export` / `type="module"` 을 절대 쓰지 않는다.**  쓰는 순간 전역 공유가 깨져 게임이 죽는다.
+- `export`·`import`·`require`·번들러(webpack·vite·esbuild)·트랜스파일러·프레임워크(React·Vue·PixiJS 등) **도입 금지**.
+  기술 스택은 **순수 HTML5 Canvas 2D + Vanilla JS** 로 고정한다.
+- 새 파일을 추가할 때는 ① `js/` 에 파일을 만들고 ② `index.html` 의 스크립트 목록에서 **의존 순서에 맞는 자리**에
+  `<script src="js/새파일.js?v=63.4"></script>` 를 넣는다. ③ 그 파일의 전역 이름이 다른 파일과 겹치면 안 된다.
+- **파일 간 함수 호이스팅은 없다.** 원본 단일 HTML에서는 뒤에 정의된 함수를 앞에서 불러도 됐지만,
+  파일이 나뉜 지금은 **로드 시점에 즉시 실행되는 코드**가 뒤 파일의 함수를 부르면 `ReferenceError` 가 난다.
+  (그래서 아래 3곳은 원본과 호출 위치를 옮겨 두었다 — `js/assets.js` 의 `preloadSpriteSet`,
+   `js/editor.js` 끝의 `v39WireEditorUI()`, `window.__v38`/`window.__v45` 의 지연 래퍼.)
+
+---
+
+## 1. 폴더 구조
+
+```
+chokgwi-yeon/
+├─ index.html          화면 뼈대(DOM) + 스크립트 28개 로드 (약 360줄)
+├─ css/style.css       화면 CSS 전체 (원본 <style> 블록을 그대로 옮김)
+├─ js/                 역할별 클래식 스크립트 28개 (전역 공유)
+├─ assets/             그림·소리 원본 파일 (base64 내장을 전부 꺼낸 것)
+└─ SPEC.md             이 문서
+```
+
+- 에셋 경로는 **모두 `assets/…` 상대경로**이며, 뒤에 캐시 무효화용 `?v=63.4` 가 붙는다.
+- `css/style.css` 안의 `url()` 은 CSS 파일 위치 기준이므로 **`../assets/…`** 로 적는다.
+- 파일 이름은 **소문자·스네이크_case**로 통일한다. 대소문자를 틀리면 GitHub Pages(Linux)에서 404 가 난다
+  — 윈도우에서는 열리던 파일이 배포 후 깨지는 가장 흔한 원인이다.
+
+---
+
+## 2. 스크립트 로딩 순서 (index.html 기준, 바꾸지 말 것)
+
+| # | 파일 | 역할 | 줄 수 | 전역 수 |
+|---:|---|---|---:|---:|
+| 1 | `js/audio.js` | 효과음·BGM 엔진 (합성음 + 내장 mp3, 구역별 BGM 크로스페이드) | 430 | 12 |
+| 2 | `js/data.js` | 기초 데이터 (조선 10도·마을 이름·스킬 DB·퀘스트·도감 원본) | 550 | 23 |
+| 3 | `js/config.js` | 세계 좌표·걷기 경계·진입 불가 박스·캐릭터 배율 상수 | 379 | 37 |
+| 4 | `js/core.js` | 캔버스/2D 문맥·전역 상태(state·player)·전투 속도 상수 | 261 | 57 |
+| 5 | `js/dialogue.js` | 대화창 큐·초상화 아틀라스(62종)·말풍선 배지 | 119 | 23 |
+| 6 | `js/npc.js` | NPC 초상화 배정·마을 주민·필드 주민·구출·필드 이벤트·그림자 전령 | 1295 | 90 |
+| 7 | `js/gear.js` | 장비 인벤토리·등급·강화·판매·장비 토스트 | 567 | 54 |
+| 8 | `js/save.js` | 저장/이어하기/새 게임 (localStorage hanyang-combo.save.v38) | 217 | 18 |
+| 9 | `js/hud.js` | 최상단 듀얼 HUD(강찬·새령)·미니맵·퀘스트 칸·터치 스크롤 가드 | 617 | 50 |
+| 10 | `js/world.js` | 스탯 계산·도/막 진행·구역(enterZone) 생성 | 562 | 20 |
+| 11 | `js/enemies.js` | 요괴 정의(산적·귀신·구미호·도깨비)·스폰·드롭 | 269 | 26 |
+| 12 | `js/skills.js` | 무공 발동·스킬 연출·콤보 슬롯·커맨드 무공 이기어검 | 1190 | 62 |
+| 13 | `js/ui.js` | 무공창·마을 상점·조선 10도 지도·메뉴 패널 | 401 | 13 |
+| 14 | `js/player.js` | 커맨드 무공 판정·키/터치 입력·이동·교대·기본 콤보·차지 | 899 | 69 |
+| 15 | `js/combat.js` | 타격 판정·피격·적 원거리 공격·적 특수기 | 390 | 8 |
+| 16 | `js/update.js` | 게임 상태 갱신 1스텝(update) — 적 AI·충돌·이벤트 진행 | 875 | 2 |
+| 17 | `js/background.js` | 계절 팔레트·바닥 타일·원경(파노라마)·지면·마을/필드 파노라마 | 656 | 40 |
+| 18 | `js/props.js` | 배경 구조물·포탈·폐가·소품·연기(ash)·월드 배경 조립 | 775 | 10 |
+| 19 | `js/render-world.js` | 봉인 호랑이·토템·NPC/주민/드롭 그리기·캐릭터 실루엣 | 530 | 17 |
+| 20 | `js/assets.js` | 에셋 레지스트리(스프라이트·배경·아틀라스)·프리로드(preloadSpriteSet)·광원 | 1052 | 32 |
+| 21 | `js/animation.js` | 모션 키·스킬 연출 정의(SKILL_MOTION/FX)·부드러운 애니 선택 | 201 | 12 |
+| 22 | `js/sprites.js` | 고화질(Lanczos) 프레임 굽기·캐릭터 시트 캐시·프레임 그리기 | 562 | 32 |
+| 23 | `js/render-player.js` | 원근(depth)·회피 잔상·플레이어 그리기 | 239 | 16 |
+| 24 | `js/render-enemy.js` | 적 스프라이트 그리기·적 탄막·검기/베기 이펙트 | 422 | 18 |
+| 25 | `js/draw.js` | 한 프레임 렌더 순서(draw) — 배경→구조물→캐릭터→HUD | 397 | 1 |
+| 26 | `js/prologue.js` | 프롤로그 컷신(5장면)·타이틀 화면·이어하기·부팅(bootLoad) | 501 | 46 |
+| 27 | `js/editor.js` | DEV 맵 에디터 (상태·조이스틱 + 팔레트·배치·내보내기) — 아래 NOTE 참조 | 1140 | 95 |
+| 28 | `js/main.js` | 게임 루프·커스텀맵 로드·에디터 배선·첫 프레임 시작 | 447 | 1 |
+
+### 왜 이 순서인가 (의존 요약)
+
+- `audio` → `data` → `config` → `core`: 소리·데이터·좌표·캔버스/전역 상태가 먼저 있어야 뒤가 읽는다.
+- `dialogue`·`npc`·`gear`·`save`·`hud`·`world`·`enemies`·`skills`·`ui`·`player`·`combat`·`update`:
+  전투·UI 계층. 앞 파일의 전역(예: `state`, `player`, `SKILL_DB`)을 그대로 쓴다.
+- `background` → `props` → `render-world` → `assets`: 배경·구조물·NPC 그리기와 그 그림 재료.
+- `animation` → `sprites` → `render-player` → `render-enemy` → `draw`: 모션·프레임 굽기·최종 렌더.
+- `prologue` → `editor` → `main`: 프롤로그/타이틀/부팅(`bootLoad`) → DEV 에디터 → 게임 루프 시작
+  (`js/main.js` 마지막 줄 `requestAnimationFrame(loop)`).
+
+---
+
+## 3. 파일별 전역 목록 (전부 공유된다)
+
+> 아래 이름들은 **모든 파일에서 그대로 쓸 수 있는 전역**이다. 같은 이름을 다른 파일에서 다시 선언하면
+> `SyntaxError: Identifier … has already been declared` 로 게임이 시작되지 않는다.
+
+### `js/audio.js` — 효과음·BGM 엔진 (합성음 + 내장 mp3, 구역별 BGM 크로스페이드)
+
+전역 12개: `SFX`, `SFX_DATA`, `SFX_VOL`, `SKILL_SFX`, `CMD_SFX`, `GHOST_DEATH_KINDS`, `DEMON_DEATH_KINDS`, `BGM_FADE`, `BGM_TRACKS`, `BGM`, `BGM_SYNC_TOGGLE`, `MOB_GROANS`
+
+### `js/data.js` — 기초 데이터 (조선 10도·마을 이름·스킬 DB·퀘스트·도감 원본)
+
+전역 23개: `pickRandom`, `JOSEON_DOS`, `TOWN_QUEST_GIVERS`, `TOWN_SMITH_NAMES`, `TOWN_MEDIC_NAMES`, `TOWN_MASTER_NAMES`, `TOWN_JUMO_NAMES`, `TOWN_KID_NAMES`, `TOWN_GUARD_NAMES`, `townSlot`, `getTownNpcNames`, `currentTownIdx`, `buildFirstTimeScenario`, `SEAL_PASSIVE_POOL`, `SKILL_DB`, `progress`, `getShadowQuestState`, `SHADOW_MISSIONS`, `getShadowMissionSpec`, `questKey`, `getDoQuestState`, `questDefFor`, `getSkillLevel`
+
+### `js/config.js` — 세계 좌표·걷기 경계·진입 불가 박스·캐릭터 배율 상수
+
+전역 37개: `TUNING`, `HORIZON_Y`, `HORIZON_RATIO`, `LANE_TOP`, `LANE_BOTTOM`, `laneY`, `laneRandY`, `fixedCameraY`, `TOWN_W`, `FIELD_LEGACY_W`, `fieldX`, `zoneW`, `TOWN_WALK_TOP`, `TOWN_WALK_BOTTOM`, `bandTop`, `bandBottom`, `FIELD_WALK_BOTTOM`, `FIELD_WALK`, `FIELD_WALK_JEONLA`, `FIELD_BLOCK_BOXES_JEONLA`, `MOB_WALK_TOP_MIN`, `jeonlaFieldWalk`, `jeonlaBlockBoxes`, `inBlockBox`, `pushOutOfBoxes`, `fieldWalkTable`, `fieldMobWalkTable`, `walkTopFromTable`, `fieldWalkTopAt`, `fieldMobWalkTopAt`, `fieldWalkBottomAt`, `zoneWalkTop`, `zoneWalkBottom`, `clampWalkY`, `fieldSpawnAt`, `fieldStepClamp`, `clampEnemyWalkY`
+
+### `js/core.js` — 캔버스/2D 문맥·전역 상태(state·player)·전투 속도 상수
+
+전역 57개: `CHAR_S`, `HERO_MUL`, `HERO_S`, `HERO_ANIM_SCALE`, `ATK_ANIMS`, `heroAnimScale`, `HERO_SHEETS`, `HERO_FRAME_SCALE`, `heroFrameScale`, `heroScaleOf`, `DEPTH_Q`, `depthQuant`, `warmDepthQ`, `HIT_S`, `FX_S`, `canvas`, `ctx`, `state`, `player`, `enemies`, `drops`, `projectiles`, `enemyShots`, `effects`, `props`, `npcs`, `portals`, `CHARGE_THRESHOLD`, `CHARGE_RADIUS`, `CHARGE_CRESCENT_VX`, `CHARGE_CRESCENT_LIFE`, `SPEED_SCALE_V36`, `s36`, `ATTACK_CANCEL_PROGRESS`, `COMBO_BUFFER`, `COMBO_HOLD`, `PLAYER_HIT_PROGRESS`, `ENEMY_TELE_MELEE`, `ENEMY_TELE_RANGED`, `ENEMY_SPECIAL_WINDUP`, `ENEMY_CD_ATTACK`, `HITSTOP_LIGHT`, `HITSTOP_HEAVY`, `PLAYER_WALK_SCALE`, `ENEMY_MOVE_SCALE`, `RUN_MULT`, `RUN_ANIM_MUL`, `RUN_TAP_WINDOW`, `JOY_RUN_PUSH`, `JOY_DEADZONE`, `CMD_WINDOW`, `CMD_ART_CD`, `PARRY_WINDOW`, `PARRY_INVULN`, `PARRY_RADIUS`, `GRAD_CACHE`, `cachedGrad`
+
+### `js/dialogue.js` — 대화창 큐·초상화 아틀라스(62종)·말풍선 배지
+
+전역 23개: `cutsceneEl`, `speakerNameEl`, `routeTagEl`, `dialogueLineEl`, `dialogueQueue`, `startDialogue`, `PORTRAIT_ATLAS_URI`, `PORTRAIT_CELL`, `PORTRAIT_COLS`, `PORTRAIT_ROWS`, `PORTRAIT_KEYS`, `PORTRAIT_INDEX`, `portraitAtlasImg`, `portraitAtlasReady`, `portraitAtlasQueued`, `portraitThumbCanvas`, `initPortraitAtlas`, `portraitIdx`, `portraitPos`, `portraitPosOf`, `setPortraitThumb`, `portraitThumbAtlas`, `drawPortraitBadge`
+
+### `js/npc.js` — NPC 초상화 배정·마을 주민·필드 주민·구출·필드 이벤트·그림자 전령
+
+전역 90개: `DO_CHIEF_PORTRAIT`, `DO_BOSS_PORTRAIT`, `BOSS_INTRO_LINES`, `SHADOW_BOSS_PORTRAIT`, `ELDER_POOL`, `GIVER_KEYWORDS`, `giverPortrait`, `TOWN_FACE_POOLS`, `TOWN_FACE_ROT`, `townPortraits`, `fieldEnemyPortrait`, `RESCUE_PORTRAIT`, `FALLEN_PORTRAIT`, `ENVOY_ATLAS_URI`, `ENVOY_FRAMES`, `envoyAtlasImg`, `envoyAtlasReady`, `envoyIdxFor`, `drawNpcGroundShadow`, `drawEnvoyNpc`, `RESIDENT_ATLAS_URI`, `RESIDENT_ATLAS_W`, `RESIDENT_ATLAS_H`, `RESIDENT_FRAMES`, `residentAtlasImg`, `residentAtlasReady`, `residentMeasured`, `resMeasureFrames`, `FALLEN_ATLAS_URI`, `FALLEN_ATLAS_W`, `FALLEN_ATLAS_H`, `FALLEN_FRAMES`, `fallenAtlasImg`, `fallenAtlasReady`, `fallenMeasured`, `fallenMeasureFrames`, `RESCUE_SPRITE`, `FALLEN_SPRITE`, `FALLEN_SPRITE_POOL`, `fallenIdxFor`, `fallenFrameOf`, `drawFallenSprite`, `residentFrameOf`, `drawResidentSprite`, `drawSpeechBubble`, `drawResidentPlate`, `FIELD_FOLK`, `fieldPersonRank`, `enforceSingleFieldNpc`, `addFieldFolk`, `talkToFieldFolk`, `RESCUE_ORDER`, `RESCUE_PERSONAS`, `FIXED_RESCUE_DO`, `FIXED_RESCUE_STAGE`, `rescuePersonaFor`, `rescuePersonaByKey`, `FALLEN_PERSONAS`, `GHOST_EGG`, `addGhostEggNpc`, `handleLostLadyEgg`, `FIELD_EVENTS`, `FIELD_EVENT_KEYS`, `addFieldEventNpcs`, `spawnEventMob`, `pendingEventTalk`, `queueEventTalk`, `tickEventTalk`, `handleFieldEvent`, `rescueRewardText`, `giveRescueReward`, `PORTRAIT_BY_NAME`, `portraitKeyFor`, `npcPortraitById`, `PORTRAIT_URIS`, `portraitWrapEl`, `portraitImgEl`, `portraitCanvas`, `pCtx`, `dialogueNpcEl`, `drawDialoguePortrait`, `showNextDialogueLine`, `handleQuestNpcInteract`, `AMBIENT_LINES`, `talkToAmbient`, `fallenPersonasFor`, `addFallenVillagers`, `handleFallenRandom`, `SHADOW_MIDBOSS_SPRITE`, `handleMessengerInteract`
+
+### `js/gear.js` — 장비 인벤토리·등급·강화·판매·장비 토스트
+
+전역 54개: `GEAR_ICON_ATLAS_SIZE`, `GEAR_MAX_PLUS`, `GEAR_GRADES`, `GEAR_TIERS`, `GEAR_SLOT_INFO`, `GEAR_SLOT_ORDER`, `GEAR_SLOT_LABEL`, `GEAR_STAT_LABEL`, `GEAR_PCT_STATS`, `GEAR_OPT_POOL`, `gearUid`, `gearToasts`, `gearMsg`, `gearUi`, `gearGrade`, `gearRand`, `gearRound`, `gearBaseStats`, `gearIconIndex`, `gearCreate`, `gearPctStats`, `gearItemStats`, `gearByUid`, `gearSlotKeyOf`, `gearEquippedItem`, `gearEquipBonus`, `gearAddExp`, `gearAddItem`, `gearIsEquipped`, `gearSellValue`, `GEAR_DROP`, `gearPickGrade`, `gearPickSlot`, `gearAward`, `gearEnhanceCost`, `GEAR_ENHANCE_RATE`, `gearEnhanceRate`, `gearEnhance`, `gearEquip`, `gearUnequip`, `gearSell`, `gearBulkSell`, `gearToastItem`, `gearToast`, `gearIconStyle`, `gearOpen`, `gearClose`, `gearStatText`, `gearStatRows`, `gearPassiveRows`, `renderEquipRow`, `renderGearList`, `renderGearDetail`, `renderGear`
+
+### `js/save.js` — 저장/이어하기/새 게임 (localStorage hanyang-combo.save.v38)
+
+전역 18개: `SAVE_KEY`, `SAVE_VERSION`, `saveAccum`, `lastSaveAt`, `saveSuppressed`, `gameStarted`, `pendingContinue`, `storageOk`, `saveGame`, `requestSave`, `clearSave`, `loadGame`, `savedPlaceLabel`, `applySaveUi`, `openResetConfirm`, `closeResetConfirm`, `doResetGame`, `resetGame`
+
+### `js/hud.js` — 최상단 듀얼 HUD(강찬·새령)·미니맵·퀘스트 칸·터치 스크롤 가드
+
+전역 50개: `SCROLL_AREA_SELECTOR`, `touchInScrollArea`, `isInsideScrollArea`, `guardTouchStart`, `guardTouchMove`, `HUD_SRC_W`, `HUD_FONT`, `HUD_FRAME_SRC`, `HUD_CELLS`, `HUD_CELL_TOP_W`, `HUD_CELL_BOT_W`, `HUD_HP_Y0`, `HUD_MP_Y0`, `HUD_TRACK_L`, `HUD_PLATE`, `HUD_PILL`, `DHR`, `DH_TIERS`, `dhLevel`, `dhTierFor`, `HUD_SIDES`, `HUD_NAME`, `dhInitFrames`, `dhFrameImg`, `dhCellQuad`, `dhSetupGrads`, `dhFillBar`, `dhPaintPanel`, `dhFit`, `dhPaintPanelText`, `dhPaint`, `dhTick`, `dhPaintTierUi`, `dhSyncTier`, `hudSetActive`, `dhLayout`, `dhBindQuestBox`, `dhBindTagTap`, `orbShown`, `layoutHud`, `orbHeights`, `updateOrbHud`, `mmAccum`, `mmSig`, `mmPlayerPct`, `mmY`, `mmItems`, `mmZoneLabel`, `renderMinimap`, `tickMinimap`
+
+### `js/world.js` — 스탯 계산·도/막 진행·구역(enterZone) 생성
+
+전역 20개: `calcPlayerStats`, `updateHud`, `townLabel`, `getTownListForDo`, `EXTRA_STAGE_DO`, `EXTRA_STAGE_INDEX`, `EXTRA_STAGE_AFTER`, `doHasExtraStage`, `MIDBOSS_STAGE_DO`, `MIDBOSS_STAGE_INDEX`, `doHasMidBossCave`, `isMidBossStage`, `isExtraStage`, `doStageOrder`, `doStageTotal`, `stageActNo`, `stageTierNo`, `doStageClusters`, `getBelongingTownIdx`, `enterZone`
+
+### `js/enemies.js` — 요괴 정의(산적·귀신·구미호·도깨비)·스폰·드롭
+
+전역 26개: `BANDIT_INFO`, `BANDIT_KINDS`, `pickBanditKind`, `GHOST_INFO`, `GHOST_KINDS`, `GHOST_BODY`, `GHOST_FACE`, `BOSS_SPRITE_BY_DO`, `GUMIHO_MIN_DO`, `GUMIHO_STAGES`, `GUMIHO_WAVE_CHANCE`, `GUMIHO_LINES`, `GUMIHO_TAUNT`, `isGumihoStage`, `DOKKAEBI_MIN_DO`, `DOKKAEBI_STAGES`, `DOKKAEBI_LINES`, `isDokkaebiStage`, `OUTSKIRT_STAGES`, `isOutskirtStage`, `pickFieldKind`, `pickBossSprite`, `spawnEnemy`, `setEnemySpeech`, `spawnStageWave`, `dropLootFromEnemy`
+
+### `js/skills.js` — 무공 발동·스킬 연출·콤보 슬롯·커맨드 무공 이기어검
+
+전역 62개: `cutinTimeout`, `triggerSkillCutin`, `spawnSkillVisuals`, `FX_KEY_ALIAS`, `fxResolve`, `spawnSpriteFx`, `spawnSkillFx`, `drawSpriteFx`, `drawSkillShapeFx`, `castActiveSkill`, `castEquippedSkill`, `COMBO_MAX`, `COMBO_SPECIALS`, `COMBO_IDX`, `SK_ICON_POS`, `SK_ICON_OF`, `skIconOf`, `skIconVars`, `skIconHtml`, `skActMapCache`, `skActOf`, `comboActions`, `comboSlots`, `castComboSlot`, `slotsReady`, `skBtnSig`, `updateSkillButtons`, `SK_REFILL`, `skRefillT`, `skMaskSt`, `skFlash`, `dgMaskSt`, `dodgeBtnTick`, `skBtnTick`, `renderComboEditor`, `YIGI`, `yigi`, `YIGI_SPRITES`, `YIGI_CACHE`, `YIGI_SWORD_SRC`, `YIGI_SWORD_ASPECT`, `YIGI_SWORD_LEN`, `yigiEnemyPoint`, `yigiAlive`, `yigiNearEnemies`, `yigiPickTarget`, `castYiGiSword`, `yigiUpdateCast`, `yigiLaunch`, `yigiUpdateFlight`, `yigiDissipate`, `updateYigiSwords`, `YIGI_SWORD_ANGLE_STEPS`, `YIGI_SWORD_PAD`, `YIGI_SWORD_ATLAS`, `yigiSwordAtlas`, `drawSwordSprite`, `drawYigiSword`, `drawYigiCastAura`, `drawKangchanCastSprite`, `yigiBtnSig`, `updateYigiButton`
+
+### `js/ui.js` — 무공창·마을 상점·조선 10도 지도·메뉴 패널
+
+전역 13개: `skillUiChar`, `skillUiType`, `getUpgradeCost`, `canAfford`, `payCost`, `renderSkillModal`, `openNpcShop`, `mapModal`, `mapCanvas`, `mapCtx`, `renderStageList`, `renderMobCodex`, `drawJoseonMap`
+
+### `js/player.js` — 커맨드 무공 판정·키/터치 입력·이동·교대·기본 콤보·차지
+
+전역 69개: `COMMAND_ARTS`, `COMMAND_ORDER`, `COMMAND_LABEL`, `COMMAND_DESC`, `cmdLog`, `lastJoyToken`, `lastTapDir`, `lastCommandArt`, `heldUp`, `heldDown`, `JOY_OCT`, `joyQuantize`, `recordToken`, `clearCommandLog`, `matchDoubleRight`, `matchDownRight`, `matchUpTap`, `matchQuarterCircle`, `matchDoubleUp`, `resolveLightCommand`, `resolveHeavyCommand`, `hitFrontArc`, `runCommandArt`, `startParry`, `startSaeryeongCounter`, `tryParry`, `counterAttack`, `startRunAttack`, `updateRunState`, `spawnRunDust`, `updateRunDust`, `keys`, `justPressed`, `joyVec`, `ATTACK_KEYS`, `DIR_KEYS`, `attackTapPending`, `DODGE_TIME`, `DODGE_SPEED`, `DODGE_IFRAME`, `DODGE_CD`, `DODGE_FRAMES`, `startDodge`, `onAttackPress`, `onAttackRelease`, `PAD_RADIUS`, `padLayer`, `padRing`, `padDot`, `padId`, `padBlocked`, `padShow`, `padTrack`, `padRelease`, `bindBtn`, `interactBtn`, `spawnEffect`, `tagSwitch`, `forceTagToSaeryeong`, `canChainNow`, `pressLightAttack`, `currentHeavyKind`, `pressHeavyOrSpecial`, `startCharge`, `cancelCharge`, `releaseCharge`, `triggerChargeAttack`, `chargeAttackKangchan`, `chargeAttackSaeryeong`
+
+### `js/combat.js` — 타격 판정·피격·적 원거리 공격·적 특수기
+
+전역 8개: `damageEnemy`, `triggerSealPassivesOnHit`, `resolvePlayerAttackHits`, `updateCrescentProjectile`, `hurtPlayerFromEnemy`, `fireEnemyArrow`, `fireFoxOrb`, `executeEnemySpecial`
+
+### `js/update.js` — 게임 상태 갱신 1스텝(update) — 적 AI·충돌·이벤트 진행
+
+전역 2개: `lastTime`, `update`
+
+### `js/background.js` — 계절 팔레트·바닥 타일·원경(파노라마)·지면·마을/필드 파노라마
+
+전역 40개: `DO_SEASON_MAP`, `SEASON_PALETTES`, `TILE_URIS`, `TILE_IMGS`, `TILE_PATTERNS`, `VISTA_URIS`, `VISTA_IMGS`, `VISTA_H`, `VISTA_BLEED`, `VISTA_PARALLAX`, `VISTA_SEASON_TINT`, `VISTA_FADE`, `VISTA_MASKED`, `vistaKeyForZone`, `vistaStrip`, `vistaBake`, `vistaMistStrip`, `vistaTintStrip`, `drawVistaBand`, `drawVistaHaze`, `getCurrentSeason`, `TOWN_GROUND`, `townGroundPlaza`, `townPlazaImg`, `ensureTownGround`, `TOWN_PANO_SRC_H`, `TOWN_PANO_SCALE`, `TOWN_PANO_BOTTOM_Y`, `TOWN_PANO_TOP`, `TOWN_PANO_BAKED`, `townPanoImg`, `townPanoBake`, `fieldPanoKeyFor`, `FIELD_PANO_W`, `FIELD_PANO_SCALE`, `FIELD_PANO_SRC_Y`, `FIELD_PANO_BOTTOM_Y`, `fieldPanoEnt`, `drawFieldPano`, `drawTownPano`
+
+### `js/props.js` — 배경 구조물·포탈·폐가·소품·연기(ash)·월드 배경 조립
+
+전역 10개: `drawWorldBackground`, `drawWorldPortals`, `drawRuinHouse`, `buildingGimmickFrame`, `drawBuildingAmbience`, `V52_VECTOR_PROP_KINDS`, `drawProp`, `TOWN_FOG_BLOB`, `townFogBlob`, `drawTownAsh`
+
+### `js/render-world.js` — 봉인 호랑이·토템·NPC/주민/드롭 그리기·캐릭터 실루엣
+
+전역 17개: `TIGER_APPEAR`, `TIGER_GATHER`, `TIGER_INFUSE`, `drawSealTiger`, `TOTEM_BY_DO`, `sealTotemIndex`, `drawSealNode`, `FOLK_H_DEFAULT`, `FOLK_BY_ROLE`, `folkKeyForNpc`, `folkHeight`, `drawFolkNpc`, `drawVillagerNpc`, `npcDrawsOnTop`, `drawNpc`, `drawDrops`, `drawCharacterSilhouette`
+
+### `js/assets.js` — 에셋 레지스트리(스프라이트·배경·아틀라스)·프리로드(preloadSpriteSet)·광원
+
+전역 32개: `EMBEDDED_SPRITES`, `SHEET_FRAMES_PER_ROW`, `spriteCache`, `BUILDING_SPRITES`, `EFFECT_SPRITES`, `BUILDING_CACHE`, `EFFECT_CACHE`, `preloadSpriteSet`, `HANOK_SPRITES`, `HANOK_CACHE`, `spriteWarmDone`, `warmupEnemyTextures`, `TILE_ATLAS`, `TOTEM_SPRITES`, `TOWN_PLAZA`, `TOWN_PANO`, `FIELD_PANO`, `UI_INK`, `IMG_CACHE`, `V39_ATLAS_W`, `V39_ATLAS`, `V39_META`, `V58_ATLAS_W`, `V58_ATLAS`, `V58_META`, `V58_LIGHT_COLORS`, `V58_LIGHT_STAMPS`, `v58LightStamp`, `v58LightPhase`, `v58BlitLight`, `drawV58Lights`, `drawV58LightMarkers`
+
+### `js/animation.js` — 모션 키·스킬 연출 정의(SKILL_MOTION/FX)·부드러운 애니 선택
+
+전역 12개: `motionStartTime`, `lastMotionSignature`, `lastRenderedFrameIdx`, `SKILL_MOTION`, `SKILL_FX`, `SKILL_SPRITE_FX`, `CHARGE_BARRIER_FX`, `AWAKEN_FX`, `JUMP_APEX_BAND`, `jumpPhase`, `comboTauntWord`, `getSmoothAnimKey`
+
+### `js/sprites.js` — 고화질(Lanczos) 프레임 굽기·캐릭터 시트 캐시·프레임 그리기
+
+전역 32개: `CHAR_FRAME_CACHE`, `CHAR_BBOX_CACHE`, `charFrameBoxes`, `HQ_A`, `hqKernel`, `hqWeights`, `HQ_WCACHE`, `__hqTmpBuf`, `hqWeightsCached`, `hqResampleInto`, `__hqTmp`, `drawHQFrame`, `BAKE_HQ`, `CHAR_SHARP_AMOUNT`, `sharpenBakedFrame`, `bakeCharFrame`, `CHAR_SET_LRU`, `CHAR_SET_PER_SHEET`, `CHAR_SET_MAX_HERO`, `CHAR_SET_MAX_FOLK`, `CHAR_SET_MAX_TOTAL`, `charSetDrop`, `charSetCap`, `charSetKeep`, `charSetTouch`, `charFrameSet`, `charBakeFill`, `drawCharSheetFrame`, `CHAR_BAKE_QUEUE`, `charBakeTimer`, `charBakeWarm`, `drawSpriteFrameAt`
+
+### `js/render-player.js` — 원근(depth)·회피 잔상·플레이어 그리기
+
+전역 16개: `townDepth`, `FIELD_DEPTH_TOP`, `FIELD_DEPTH_BOTTOM`, `FIELD_DEPTH_MIN`, `FIELD_DEPTH_MAX`, `FIELD_DEPTH_JEONLA_V`, `FIELD_DEPTH_JEONLA_KNEE`, `FIELD_DEPTH_JEONLA_V2`, `FIELD_DEPTH_JEONLA_KNEE2`, `fieldDepth`, `zoneDepth`, `dodgeFrameIdx`, `DODGE_GHOST_CACHE`, `dodgeGhostFrame`, `drawDodgeGhost`, `drawPlayer`
+
+### `js/render-enemy.js` — 적 스프라이트 그리기·적 탄막·검기/베기 이펙트
+
+전역 18개: `drawSpeechBubble`, `enemySpriteKey`, `enemyStandoff`, `enemyReach`, `enemySpriteScale`, `drawEnemySprite`, `drawEnemyShots`, `charHeadTop`, `drawEnemy`, `fxSlashSheet`, `drawSlashCell`, `drawCrescentSlash`, `drawSwordWave`, `drawHairpin`, `RENDER_POOL`, `RENDER_ORDER`, `RK_PROP`, `drawWalkBoundsDebug`
+
+### `js/draw.js` — 한 프레임 렌더 순서(draw) — 배경→구조물→캐릭터→HUD
+
+전역 1개: `draw`
+
+### `js/prologue.js` — 프롤로그 컷신(5장면)·타이틀 화면·이어하기·부팅(bootLoad)
+
+전역 46개: `PROLOGUE_LINES`, `prologueStep`, `PROLOGUE_ACT2_LINES`, `activePrologueLines`, `activePrologueCallback`, `finishPrologue`, `advancePrologue`, `startPrologue`, `PF_SCENES`, `PF_BGM_SRC`, `PF_BGM_VOL`, `PF_GAP`, `PF_DIP`, `PF_TITLE_MS`, `PF_CHAPTER_MS`, `pfNarEl`, `pfBgmEl`, `pfOn`, `pfTimer`, `pfDone`, `pfNarUnlocked`, `pfNarActive`, `pfHint`, `pfStartBgm`, `pfStopBgm`, `pfRelockNar`, `pfUnlockNar`, `pfStopNar`, `pfNarBlockedAt`, `pfNarStart`, `pfNarResume`, `pfSetStep`, `pfShowScene`, `pfPlay`, `pfFinishFilm`, `pfClose`, `pfStart`, `pfFilmEl`, `pfMenuBtn`, `continueSavedJourney`, `setTitleOn`, `unlockTitleAudio`, `resetBtn`, `rcOk`, `rcCancel`, `rcWrap`
+
+### `js/editor.js` — DEV 맵 에디터 (상태·조이스틱 + 팔레트·배치·내보내기) — 아래 NOTE 참조
+
+전역 95개: `edJoy`, `ED_JOY_R`, `edJoyEl`, `edJoySyncMode`, `edJoySetMode`, `edJoyTrack`, `edJoyRelease`, `v58EditorTick`, `v58WireEditorJoy`, `customMaps`, `zoneCustom`, `zoneHideDefaults`, `v39Seq`, `editorState`, `TILE_TW`, `PROP_CW`, `TILE_PROP_KEYS`, `TOTEM_KEYS`, `TOTEM_FW`, `CUSTOM_MAPS_KEY`, `V39_CATS`, `V39_LAYER_NAME`, `V39_LAYER_ORDER`, `V39_BUILDING_ITEMS`, `V39_FLOOR_CATS`, `V39_FLOOR_KEYS`, `v39IsFloorKey`, `v39IsFloorDef`, `v39DefaultLayer`, `v39SortY`, `v39ExportText`, `v39ToastTimer`, `v39Def`, `currentZoneKey`, `v39NormZone`, `v39ZoneEntry`, `loadCustomMaps`, `saveCustomMaps`, `refreshZoneCustom`, `drawV39Prop`, `v39Z`, `decorFloor`, `decorSeed`, `decorRand`, `isMountainField`, `DECOR_KEEP_OUT`, `decorBlocked`, `decorTry`, `buildZoneDecor`, `decorBelt`, `DECOR_BELT_H`, `drawDecorSprite`, `bakeDecorBelt`, `drawDecorItem`, `drawDecorBelt`, `drawDecorLayer`, `drawCustomMapLayer`, `v39ClampCam`, `v39HitAt`, `v39Snapshot`, `v39Place`, `v39Delete`, `v39Duplicate`, `v39Undo`, `v39Scale`, `v39CycleLayer`, `v39Order`, `v46RotOf`, `v46FlipOf`, `v39Rotate`, `v39FlipToggle`, `v39SnapXY`, `openEditor`, `closeEditor`, `v39WorldPoint`, `v39PointerDown`, `v39PointerMove`, `v39PointerUp`, `drawEditorOverlay`, `drawEditorSelection`, `v39El`, `v39Toast`, `v39SyncZoneLabel`, `v39SyncHideBtn`, `v39SetHideDefaults`, `v39ToggleHideDefaults`, `v39SyncEditRow`, `v39Chip`, `v39BuildPalette`, `v39Export`, `v39CopyExport`, `v39Reset`, `v39TapBadge`, `v39UnlockDev`, `v39WireEditorUI`
+
+### `js/main.js` — 게임 루프·커스텀맵 로드·에디터 배선·첫 프레임 시작
+
+전역 1개: `loop`
+
+---
+
+## 4. 좌표·원근·충돌 규칙
+
+- **`x, y` 는 언제나 「캐릭터/오브젝트의 발바닥 중앙」** 이다. 그림 상단 좌표가 아니다.
+  그래서 모든 스프라이트는 발바닥이 기준선에 오도록 사전에 구워(`bakeCharFrame`) 그린다.
+- 화면 캔버스는 **1024×576 고정**. 지평선 `HORIZON_Y = 215`, 걷는 띠는 `LANE_TOP 330 ~ LANE_BOTTOM 528`.
+- 마을 폭 `TOWN_W = 2600`, 필드 폭 `TUNING.worldW`(2600). 옛 3200 기준 좌표는 `fieldX()` 로 변환한다.
+- 세로 원근: 마을 `townDepth(y)`, 필드 `fieldDepth(y)`(0.74~1.06), 전라도 전용 `FIELD_DEPTH_JEONLA*`.
+  뒤(y 작음)일수록 작게, 앞(y 큼)일수록 크게. 그리기 순서는 `y` 오름차순(RK_* 상수, `RENDER_ORDER`).
+- **진입 불가 구역은 네모박스**로 정의한다: `FIELD_BLOCK_BOXES_JEONLA`(전라도 필드), `inBlockBox`, `pushOutOfBoxes`.
+  적도 같은 박스를 쓴다(`clampEnemyWalkY`). 새 막을 열 때는 박스 목록과 `FIELD_WALK_JEONLA` 계단 표를 함께 고친다.
+- 걷기/회피 한 걸음 보정은 `fieldStepClamp(preX, preY)` 하나만 거친다.
+
+---
+
+## 5. 전역 상태 — 손대기 전에 읽을 것
+
+| 전역 | 정체 |
+|---|---|
+| `state` | 게임 전체 상태(모드·구역·카메라·진행·FPS). 거의 모든 파일이 읽는다 |
+| `player` | 주인공 현재 상태(위치·속도·모션·무적·차지 등) |
+| `progress` | 저장되는 진행도(스킬 레벨·장비·화폐·봉인 패시브·퀘스트) |
+| `enemies` / `projectiles` / `enemyShots` / `effects` / `drops` / `npcs` / `props` / `portals` | 월드 배열. 구역을 옮기면 `enterZone` 이 다시 채운다 |
+| `keys` / `justPressed` / `joyVec` | 입력 상태 |
+| `IMG_CACHE` / `spriteCache` / `CHAR_FRAME_CACHE` | 에셋·프레임 캐시 |
+| `SFX` / `BGM` | 소리 엔진 |
+
+- 저장 키는 **`hanyang-combo.save.v38`** 그대로 둔다. 바꾸면 기존 유저의 이어하기가 사라진다.
+- `window.__v38`·`__v45`·`__v51`·`__v42`·`menuPanel` 등은 **검수용 디버그 훅**이다. 지우지 말고, 값을 늦게 읽도록
+  화살표 래퍼(`tagSwitch: () => tagSwitch()`)를 유지한다.
+
+---
+
+## 6. 에셋
+
+- 그림·소리는 전부 `assets/` 아래 실제 파일이다. base64 `data:` URI 를 코드에 다시 넣지 않는다.
+- 코드에서는 `src: "assets/….webp?v=63.4"` 처럼 **상대경로 + 버전 쿼리**로 읽는다.
+  (`js/assets.js` 의 `preloadSpriteSet`, `IMG_CACHE`, `px:1.4` 팩 아틀라스·Lanczos 굽기 경로는 원본 그대로다.)
+- **그림·소리를 교체하면 파일 이름은 그대로 두고 `?v=` 숫자(= `index.html` 의 스크립트 버전)만 올린다.**
+  폰 브라우저가 옛 파일을 캐시로 들고 있으면 “왜 수정이 안 보이지?”가 되기 때문이다.
+- 프롤로그 컷신: `assets/cutscene/scene1~5.webp` + 나레이션 `assets/audio/cutscene/scene1~5.mp3` + `cutscene_bgm.mp3`.
+
+| 폴더 | 파일 수 | 내용 |
+|---|---:|---|
+| `assets/atlas/` | 2 | v39_atlas.webp, v58_atlas.webp |
+| `assets/audio/bgm/` | 3 | bgm_field.mp3, bgm_mountain.mp3, bgm_town.mp3 |
+| `assets/audio/cutscene/` | 6 | cutscene_bgm.mp3, scene1.mp3, scene2.mp3, scene3.mp3, scene4.mp3, scene5.mp3 |
+| `assets/audio/sfx/` | 16 | sfx_demon_death.mp3, sfx_dragon_roar.mp3, sfx_flame.mp3, sfx_ghost_death.mp3, sfx_heavy.mp3, sfx_hurt_kangchan.mp3, sfx_hurt_saeryeong.mp3, sfx_ice.mp3, sfx_slash_impact.mp3, sfx_slash_metal.mp3, sfx_sword_impact.mp3, sfx_sword_small.mp3, sfx_thunder.mp3, sfx_tiger_roar.mp3, sfx_whoosh.mp3, sfx_wind.mp3 |
+| `assets/bg/` | 11 | field_cave.webp, field_cave2.webp, field_ent.webp, field_mid.webp, field_out.webp, field_top.webp, plaza.webp, tile_town.jpg, totems.webp, town_pano.webp, vista_town.webp |
+| `assets/bg/tiles/` | 3 | debris.webp, props.webp, tiles.webp |
+| `assets/cutscene/` | 5 | scene1.webp, scene2.webp, scene3.webp, scene4.webp, scene5.webp |
+| `assets/npc/` | 3 | envoy_atlas.webp, fallen_atlas.webp, resident_atlas.webp |
+| `assets/portraits/` | 3 | kangchan.jpg, portrait_atlas.webp, saeryeong.jpg |
+| `assets/sprites/` | 27 | bandit_axe.webp, bandit_boss.webp, bandit_bow.webp, bandit_sword.webp, cheonyeo.webp, dokkaebi.webp, folk_guard1.webp, folk_guard2.webp, folk_jumo.webp, folk_kid.webp, folk_master.webp, folk_medic.webp, folk_quest.webp, folk_smith.webp, geoshin.webp, gumiho.webp, imugi.webp, kangchan.webp, kangchan_cast.webp, kangchan_l.webp, kc_dodge.webp, mangja.webp, saeryeong.webp, saeryeong_l.webp, sanshin_tiger.webp, sr_dodge.webp, yigi_sword.webp |
+| `assets/sprites/buildings/` | 8 | blacksmith.webp, clinic.webp, house_derelict.webp, house_thatch.webp, office.webp, shrine.webp, tavern.webp, yangban.webp |
+| `assets/sprites/fx/` | 5 | darkQi.webp, impact.webp, sacredSeal.webp, slashArc.webp, spiralBurst.webp |
+| `assets/sprites/hanok/` | 6 | hanok_annex.webp, hanok_gate.webp, hanok_l.webp, hanok_main.webp, hanok_thatch.webp, hanok_wallgate.webp |
+| `assets/ui/` | 7 | gear_atlas.webp, hud_frame_kc.webp, hud_frame_sr.webp, ink.webp, prologue_bg.jpg, sk_atlas.webp, title_anim.webp |
+
+---
+
+## 7. 수정 규칙 (실수 방지)
+
+1. **한 번에 하나씩.** 큰 변경 전에는 저장소 밖에 백업(`index.html`·`js/` 통째)을 남긴다.
+2. 좌표·경계를 건드렸으면 **마을↔필드 이동, 계단, 진입 불가 박스**를 반드시 밟아 본다.
+3. 새 전역을 만들기 전에 3번 항목의 전역 목록에서 같은 이름이 있는지 먼저 찾는다.
+4. 로드 시점에 실행되는 코드(최상위에서 바로 함수를 부르는 줄)를 추가할 때는 그 함수가 **같은 파일 또는 앞 파일**에
+   있는지 확인한다. 필요하면 그 줄을 함수 정의가 있는 파일 끝으로 옮긴다.
+5. 게임 안 제목 표기는 **`착귀갑사-연`**(捉鬼甲士)이다. 이야기 속 ‘착호갑사(범을 잡는 부대)’는 **다른 말이니 바꾸지 않는다.**
+   저장소 URL(`chokgwi-yeon`)과 세이브 키(`hanyang-combo…`)도 그대로 둔다.
+6. 무공 수 표기: **무공 21종(강찬 11 · 새령 10) / 패시브 20종(각 10) / 커맨드 무공 강찬 6 · 새령 5**.
+   `SKILL_DB`·`COMMAND_ARTS` 를 늘리면 `index.html` 의 메뉴·무공창 표기도 같이 고친다.
+
+---
+
+## 8. 검수 체크리스트 (배포 전 필수)
+
+```bash
+python3 -m http.server 8811 --bind 127.0.0.1 --directory .   # 저장소 루트에서
+```
+
+- [ ] 헤드리스 Chromium으로 열어 **`pageerror` 0건**
+- [ ] **HTTP 404 0건**(그림·소리·CSS·JS 전부). 콘솔에 `Failed to load resource` 가 없어야 한다
+- [ ] 타이틀 → `모험 시작` → 프롤로그 5장면 → 마을(강찬·새령·주민·포졸 8명)
+- [ ] 마을 → 필드 이동(포탈) · 계단 · 진입 불가 박스
+- [ ] 공격(모으기 포함) · 회피 · 교대(HUD 카드 톡) · 무공창 · 장비 · 지도 · 상점
+- [ ] 저장 → 새로고침 → `이어하기`
+- [ ] DEV 에디터(`v39UnlockDev()` → ☰ 메뉴 → 🛠️ 맵 에디터) 팔레트·배치
+- [ ] GitHub Pages(`https://frogkws747.github.io/chokgwi-yeon/`)에서 같은 항목 재확인
+

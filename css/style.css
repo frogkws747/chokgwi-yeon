@@ -1,0 +1,1598 @@
+/* =========================================================================
+ * 착귀갑사-연 — 화면 CSS (index.html 의 <style> 블록을 그대로 옮긴 것)
+ * 무빌드: 빌드 도구 없이 그대로 읽는다. assets/ 경로는 이 파일 기준 상대경로(../assets/…).
+ * ========================================================================= */
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #080a0f;
+      color: #f4efe6;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    #game-wrap {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      max-width: 177.78vh;
+      max-height: 56.25vw;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9);
+      border: 1px solid #473926;
+      background: #12151d;
+      overflow: hidden;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* [v38] 상단 HUD — 왼쪽 상단은 시야를 위해 완전히 비우고, 오른쪽만 쓴다 */
+    /* [v48] 상단 HUD — 왼쪽 위(미니맵 → 퀘스트 칸) / 오른쪽 위(☰ 메뉴 하나)로 나눈다 */
+    /* [v59.2] 상단 HUD — 좌우 프레임 캔버스가 위쪽을 쓰고, 미니맵·퀘스트는 그 아래로 */
+    .hud {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+    }
+    .left-hud {
+      position: absolute;
+      left: 8px;
+      top: calc(var(--hudp-top, 2px) + var(--hudp-h, 108px) + 8px);
+      display: flex;
+      flex-direction: column;
+      /* [v48.1] 미니맵 줄과 퀘스트 칸의 좌우 폭을 같게 — 퀘스트 칸이 옆으로 삐져나오지 않는다 */
+      align-items: stretch;
+      gap: 5px;
+      min-width: 0;
+      width: var(--left-w, 226px);
+      max-width: var(--left-w, 226px);
+    }
+    .right-hud { display: flex; align-items: flex-start; gap: 6px; pointer-events: none; min-width: 0; }
+    .right-col { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+    .right-row { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+    .right-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+      min-width: 0;
+    }
+    .right-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 5px;
+      justify-content: flex-end;
+    }
+    .status-box {
+      background: rgba(13, 16, 22, 0.88);
+      border: 1px solid rgba(235, 198, 125, 0.38);
+      border-radius: 8px;
+      padding: 7px 11px;
+      min-width: 265px;
+    }
+    .char-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .badge {
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: #b83b2b;
+      color: #fff;
+    }
+    .badge.sub { background: #2c6e7f; }
+    .ver-badge {
+      align-self: flex-start;
+      margin-right: 4px;
+      padding: 4px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fbd38d;
+      background: rgba(13, 16, 22, 0.85);
+      border: 1px solid rgba(235, 198, 125, 0.4);
+      border-radius: 6px;
+      letter-spacing: 0.3px;
+    }
+    .bar-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+      font-size: 11px;
+      color: #d6cfc2;
+    }
+    .bar {
+      flex: 1;
+      height: 8px;
+      background: #262a36;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .hp-fill { height: 100%; background: linear-gradient(90deg, #d9412e, #f59e0b); transition: width 0.08s; }
+    .sp-cells { display: flex; gap: 3px; flex: 1; }
+    .sp-cell { flex: 1; height: 9px; background: #1f2937; border: 1px solid #4b5563; border-radius: 2px; overflow: hidden; }
+    .sp-cell-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #a855f7); }
+
+    .currency-bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 5px;
+      padding-top: 5px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .cur-item { display: flex; align-items: center; gap: 3px; }
+    .cur-yeop { color: #d97706; }
+    .cur-jade { color: #34d399; }
+    .cur-silver { color: #e2e8f0; }
+    .cur-gold { color: #fbbf24; }
+
+    /* [v48] 왼쪽 위 — 작은 정사각 미니맵 + 그 아래 퀘스트 칸 */
+    .hud-mini-row { display: flex; align-items: stretch; gap: 6px; min-width: 0; width: 100%; }
+    /* 작은 정사각 미니맵 — 위치·포탈·봉인·보스 점만 간략하게 */
+    .minimap {
+      position: relative;
+      width: 76px;
+      height: 76px;
+      flex: 0 0 auto;
+      background: radial-gradient(circle at 50% 45%, rgba(30, 41, 33, 0.92), rgba(9, 12, 18, 0.94));
+      border: 1px solid rgba(200, 165, 100, 0.42);
+      border-radius: 8px;
+      overflow: hidden;
+      pointer-events: none;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5);
+    }
+    .mm-field { position: absolute; inset: 3px; }
+    .mm-field:before {
+      content: "";
+      position: absolute; inset: 0;
+      background:
+        linear-gradient(90deg, transparent 49%, rgba(255,255,255,0.09) 49% 51%, transparent 51%),
+        linear-gradient(180deg, transparent 49%, rgba(255,255,255,0.09) 49% 51%, transparent 51%);
+      border-radius: 5px;
+    }
+    .mm-dot {
+      position: absolute;
+      width: 5px; height: 5px; border-radius: 50%;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.9);
+    }
+    .mm-dot.npc { background: #fbbf24; }
+    .mm-dot.portal { background: #67e8f9; }
+    .mm-dot.seal { background: #c084fc; width: 7px; height: 7px; }
+    .mm-dot.boss { background: #f43f5e; width: 7px; height: 7px; }
+    .mm-dot.rescue { background: #f472b6; }
+    .mm-dot.player {
+      background: #fff; border: 1px solid #b45309; width: 8px; height: 8px; z-index: 3;
+      box-shadow: 0 0 6px rgba(251, 191, 36, 0.95);
+    }
+    .mm-cap {
+      display: flex; flex-direction: column; justify-content: center; gap: 1px;
+      min-width: 0; flex: 1 1 auto; overflow: hidden;
+      text-shadow: 0 1px 2px #000;
+    }
+    .mm-cap b {
+      font-size: 10px; font-weight: 800; color: #fbbf24;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+    }
+    .mm-cap em { font-style: normal; font-size: 9px; font-weight: 700; color: #9fb3c8; white-space: nowrap; }
+    .mm-cap i { font-style: normal; color: #7dd3fc; }
+
+    /* 퀘스트 칸 — 미니맵 바로 아래 */
+    .wave-box {
+      background: rgba(13, 16, 22, 0.86);
+      border: 1px solid rgba(235, 198, 125, 0.34);
+      border-radius: 7px;
+      padding: 2px 7px 3px;
+      text-align: left;
+      font-size: 10px;
+      width: 100%;                 /* [v48.1] 위 미니맵 줄과 딱 같은 폭 */
+      max-width: 100%;
+      min-width: 0;
+      overflow: hidden;
+      pointer-events: auto;        /* [v48.1] 톡 누르면 아래로 펼쳐진다 */
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32);
+    }
+    /* [v48.1] 접힘 = 한 줄 요약 / 펼침 = 지역 · 마을 · 의뢰 상세 */
+    .wave-box .qb-head {
+      display: flex; align-items: center; gap: 4px;
+      min-width: 0; line-height: 1.3;
+    }
+    .wave-box .qb-icon { flex: 0 0 auto; font-size: 9.5px; line-height: 1; }
+    .wave-box .qb-sum {
+      flex: 1 1 auto; min-width: 0;
+      font-size: 9px; font-weight: 800; color: #e5dcc6;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .wave-box .qb-caret {
+      flex: 0 0 auto; font-size: 8px; color: #fbbf24; line-height: 1;
+      transition: transform 0.16s ease;
+    }
+    .wave-box.open .qb-caret { transform: rotate(180deg); }
+    .wave-box .qb-body {
+      display: none; margin-top: 2px; padding-top: 2px;
+      border-top: 1px solid rgba(235, 198, 125, 0.22);
+    }
+    .wave-box.open { border-color: rgba(235, 198, 125, 0.58); }
+    .wave-box.open .qb-body { display: block; }
+    .status-box { min-width: 0; max-width: min(52vw, 340px); }
+    .wave-box > div {
+      display: block;
+      line-height: 1.28;
+    }
+    .wave-box .qb-body > div {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.28;
+    }
+    .wave-box strong { color: #fbbf24; font-size: 11px; }
+    .wave-box .wave-do { font-size: 8.5px; color: #a8a29e; opacity: 0.92; }
+    .wave-box .quest-tracker { font-size: 9px; margin-top: 1px; color: #7dd3fc; }
+    .menu-btn {
+      flex: 0 0 auto;
+      pointer-events: auto;
+      background: rgba(28, 32, 44, 0.95);
+      color: #f3efe6;
+      border: 1px solid #8a6d3b;
+      border-radius: 7px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .menu-btn.open { background: rgba(146, 64, 14, 0.95); border-color: #fbbf24; color: #fef3c7; }
+
+    /* =====================================================================
+       [v48] ☰ 메뉴 — 버튼 왼쪽으로 가로 일렬 슬라이드(오른쪽→왼쪽)
+       항목을 누르면 그 항목 아래로 세부 패널이 펼쳐진다
+       ===================================================================== */
+    #menu-panel {
+      position: absolute;
+      top: 30px;
+      right: 10px;
+      display: none;
+      z-index: 34;
+      pointer-events: none;
+    }
+    #menu-panel.open { display: block; }
+    #menu-bar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: flex-end;
+      gap: 4px;
+      pointer-events: auto;
+    }
+    .ms-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 33px;
+      padding: 6px 9px;
+      background: rgba(28, 32, 44, 0.96);
+      color: #f3efe6;
+      border: 1px solid #8a6d3b;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transform: translateX(26px);
+      opacity: 0;
+      transition: transform 0.26s cubic-bezier(0.2, 0.85, 0.25, 1), opacity 0.16s linear,
+                  background 0.12s, border-color 0.12s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #menu-panel.open .ms-item { transform: translateX(0); opacity: 1; }
+    #menu-bar .ms-item:nth-child(1) { transition-delay: 0.10s; }
+    #menu-bar .ms-item:nth-child(2) { transition-delay: 0.07s; }
+    #menu-bar .ms-item:nth-child(3) { transition-delay: 0.04s; }
+    #menu-bar .ms-item:nth-child(4) { transition-delay: 0.01s; }
+    #menu-bar .ms-item:nth-child(5) { transition-delay: 0s; }
+    .ms-item:active { filter: brightness(1.22); }
+    .ms-item em { font-style: normal; font-size: 9.5px; color: #fbbf24; }
+    .ms-item.active { background: rgba(146, 64, 14, 0.95); border-color: #fbbf24; color: #fef3c7; }
+    .ms-item.close { padding: 6px 8px; background: rgba(80, 24, 24, 0.9); border-color: #b91c1c; }
+    #ms-sub {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 208px;
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      padding: 8px;
+      background: rgba(12, 15, 21, 0.985);
+      border: 1px solid rgba(235, 198, 125, 0.5);
+      border-radius: 10px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.65);
+      pointer-events: auto;
+      z-index: 35;
+      max-height: calc(100vh - 70px);
+      overflow-y: auto;
+      scrollbar-width: none;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+    #ms-sub.open { display: flex; animation: msDrop 0.18s ease-out; }
+    @keyframes msDrop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+    .menu-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px 6px;
+      border-bottom: 1px solid rgba(235, 198, 125, 0.28);
+      font-size: 12px;
+      font-weight: 800;
+      color: #f5d0a3;
+    }
+    .menu-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
+      padding: 8px 10px;
+      background: rgba(30, 36, 48, 0.95);
+      color: #f3efe6;
+      border: 1px solid #475569;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+    }
+    .menu-item em { font-style: normal; font-size: 10px; color: #fbbf24; opacity: 0.9; }
+    .menu-item.close { justify-content: center; background: rgba(80, 24, 24, 0.9); border-color: #b91c1c; }
+    .menu-help {
+      font-size: 9.5px;
+      line-height: 1.4;
+      color: #a8a29e;
+      padding: 2px 4px 0;
+      white-space: normal;
+    }
+    .town-pill {
+      display: inline-block;
+      background: #047857;
+      color: #d1fae5;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 4px;
+      margin-left: 4px;
+    }
+    .quest-tracker {
+      margin-top: 4px;
+      font-size: 11px;
+      color: #67e8f9;
+      line-height: 1.35;
+    }
+
+    .top-btn {
+      background: rgba(28, 32, 44, 0.94);
+      color: #f3efe6;
+      border: 1px solid #8a6d3b;
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .top-btn.map-btn { background: rgba(146, 64, 14, 0.92); border-color: #fbbf24; color: #fef3c7; }
+    .top-btn.skill-btn { background: rgba(67, 56, 202, 0.92); border-color: #a5b4fc; color: #eef2ff; }
+
+    /* 스킬 발동 컷인 연출 (상단 슬림 배너: 캐릭터/화면 가림 방지) */
+    #skill-cutin {
+      position: absolute;
+      left: 50%;
+      top: 84px;
+      height: 36px;
+      padding: 0 16px;
+      max-width: 90%;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1.5px solid #fbbf24;
+      border-radius: 999px;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      z-index: 26;
+      pointer-events: none;
+      transform: translateX(-50%) translateY(-6px);
+      opacity: 0;
+      transition: opacity 0.12s ease-out, transform 0.14s ease-out;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.55);
+    }
+    #skill-cutin.show {
+      display: flex;
+      opacity: 1;
+      transform: translateX(-50%) translateY(0px);
+    }
+    #skill-cutin .cutin-char {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #b91c1c;
+      color: #fff;
+    }
+    #skill-cutin.saeryeong-theme {
+      border-color: #38bdf8;
+    }
+    #skill-cutin.saeryeong-theme .cutin-char {
+      background: #0e7490;
+    }
+    #skill-cutin .cutin-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #fef3c7;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
+    #skill-cutin.saeryeong-theme .cutin-title {
+      color: #e0f2fe;
+    }
+    #skill-cutin .cutin-sub {
+      font-size: 13px;
+      font-weight: 700;
+      color: #fbbf24;
+    }
+    #skill-cutin.saeryeong-theme .cutin-sub {
+      color: #67e8f9;
+    }
+
+    /* 상호작용 버튼 */
+    #interact-prompt {
+      position: absolute;
+      bottom: 30px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.95);
+      border: 2px solid #fbbf24;
+      color: #fef3c7;
+      padding: 10px 20px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 800;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      z-index: 24;
+      pointer-events: auto;
+      cursor: pointer;
+      box-shadow: 0 8px 25px rgba(0,0,0,0.7);
+    }
+    #interact-prompt.show { display: flex; }
+
+    /* 최초 진입 시나리오 / 티키타카 오버레이 */
+    #cutscene {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(8, 10, 15, 0.35) 0%, rgba(8, 10, 15, 0.88) 100%);
+      display: none;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 24px 32px 32px;
+      z-index: 32;
+      pointer-events: auto;
+    }
+    #cutscene.active { display: flex; }
+    .dialogue-card {
+      background: rgba(17, 20, 29, 0.97);
+      border: 1.5px solid #d4a359;
+      border-radius: 12px;
+      padding: 14px 18px;
+      max-width: 840px;
+      width: 100%;
+      margin: 0 auto;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.85);
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+    .dialogue-portrait-wrap {
+      flex-shrink: 0;
+      width: 84px;
+      height: 84px;
+      border-radius: 10px;
+      background: radial-gradient(circle at 50% 45%, rgba(251, 191, 36, 0.16), rgba(15, 23, 42, 0.92));
+      border: 1.5px solid rgba(212, 163, 89, 0.65);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .dialogue-portrait-wrap.saeryeong {
+      border-color: rgba(103, 232, 249, 0.75);
+      background: radial-gradient(circle at 50% 45%, rgba(34, 211, 238, 0.16), rgba(15, 23, 42, 0.92));
+    }
+    .dialogue-portrait-wrap.npc {
+      border-color: rgba(52, 211, 153, 0.65);
+      background: radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.92));
+    }
+    #dialogue-portrait {
+      width: 84px;
+      height: 84px;
+      image-rendering: pixelated;
+    }
+    /* [v44] 62종 초상화 아틀라스 — 한 장의 WebP를 CSS 변수로 등록해 썸네일이 나눠 쓴다 */
+    .p-thumb {
+      background-image: var(--p-atlas);
+      background-size: 800% 800%;
+      background-repeat: no-repeat;
+      background-color: rgba(15, 23, 42, 0.92);
+      border: 1.5px solid rgba(212, 163, 89, 0.72);
+      border-radius: 9px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+      flex: 0 0 auto;
+      background-clip: padding-box;
+    }
+    #dialogue-portrait-npc { display: none; width: 84px; height: 84px; border-radius: 10px; }
+    .dialogue-portrait-wrap.boss { border-color: rgba(244, 63, 94, 0.85); background: radial-gradient(circle at 50% 45%, rgba(244, 63, 94, 0.18), rgba(15, 23, 42, 0.94)); }
+    .dialogue-portrait-wrap.royal { border-color: rgba(251, 191, 36, 0.95); background: radial-gradient(circle at 50% 45%, rgba(251, 191, 36, 0.2), rgba(15, 23, 42, 0.94)); }
+    .stage-item { display: flex; align-items: center; gap: 7px; padding: 6px 8px; }
+    .stage-thumb { width: 32px; height: 32px; border-radius: 7px; }
+    .stage-tt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+    .stage-tt strong { font-size: 11.5px; line-height: 1.24; }
+    .stage-tt span { font-size: 10px; line-height: 1.26; color: #cbd5e1; }
+    /* 얼굴 썸네일이 붙은 지도 카드는 좁은 화면에서 한 줄로 — 제목이 잘리지 않게 */
+    @media (max-width: 1120px) { #stage-grid { grid-template-columns: 1fr; } }
+    .shop-head { display: flex; align-items: center; gap: 10px; margin: 4px 0 8px; }
+    .shop-thumb { width: 52px; height: 52px; border-radius: 10px; }
+    .quest-thumb { width: 20px; height: 20px; border-radius: 5px; margin-right: 4px; vertical-align: -5px; }
+    /* [v45] 요괴 도감 — 지도 오른쪽 아래 초상화 칩 */
+    .codex-head { margin: 10px 0 6px; font-size: 12px; font-weight: 800; color: #fbbf24; }
+    .codex-head span { margin-left: 6px; font-size: 10.5px; font-weight: 600; color: #94a3b8; }
+    .mob-codex { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 4px; }
+    .mob-chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px 3px 3px; border-radius: 999px;
+      background: rgba(15, 23, 42, 0.78); border: 1px solid rgba(148, 163, 184, 0.28); font-size: 10.5px; color: #cbd5e1; }
+    .mob-chip.top { border-color: rgba(251, 191, 36, 0.7); color: #fde68a; }
+    .mob-thumb { width: 22px; height: 22px; border-radius: 50%; border-width: 1px; }
+    .dialogue-content {
+      flex: 1;
+      min-width: 0;
+    }
+    .dialogue-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .speaker { font-size: 15px; font-weight: 800; color: #fbbf24; }
+    .speaker.saeryeong { color: #67e8f9; }
+    .speaker.npc { color: #34d399; }
+    .route-tag {
+      font-size: 11px;
+      color: #a8a29e;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+    .line-text { font-size: 16px; line-height: 1.6; color: #f9fafb; }
+    .dialogue-actions {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #a8a29e;
+    }
+    .btn-skip-talk {
+      background: transparent;
+      border: 1px solid #4b5563;
+      color: #cbd5e1;
+      border-radius: 5px;
+      padding: 3px 10px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    /* [v48] 터치 — 고정 조이스틱 없이, 왼쪽 필드를 짚은 자리에 뜨는 플로팅 패드 */
+    #touch-controls { position: absolute; inset: 0; pointer-events: none; z-index: 15; }
+    #pad-layer {
+      position: fixed;
+      left: -999px;
+      top: -999px;
+      width: 0;
+      height: 0;
+      z-index: 13;
+      pointer-events: none;
+      transition: opacity 0.16s linear;
+    }
+    #pad-layer.off { opacity: 0; }
+    #fp-ring {
+      position: absolute;
+      left: 0; top: 0;
+      width: 96px; height: 96px;
+      margin: -48px 0 0 -48px;
+      border-radius: 50%;
+      border: 2px solid rgba(251, 191, 36, 0.30);
+      background: radial-gradient(circle, rgba(251, 191, 36, 0.10), rgba(251, 191, 36, 0.02) 68%, transparent 72%);
+    }
+    #fp-dot {
+      position: absolute;
+      left: 0; top: 0;
+      width: 34px; height: 34px;
+      margin: -17px 0 0 -17px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 34% 32%, rgba(253, 230, 138, 0.82), rgba(180, 83, 9, 0.5));
+      border: 1.5px solid rgba(254, 243, 199, 0.72);
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.35);
+    }
+    /* =====================================================================
+       [v50] 오른쪽 아래 4버튼 — 배경 색판·글자를 없애고 원형 메달 아이콘 그림만
+       · 공격 = 불꽃 쌍검 · 점프 = 주황 점프 실루엣 (고정)
+       · 스킬 1·2 = 지금 대기 중인 다음 스킬의 메달로 즉시 교체
+       · 누르면 scale(0.91) + 짧은 빛, 재사용 대기·기력 부족이면 어두운 막이
+         아래에서 위로 차오르고 다 차는 순간 반짝인다
+       ===================================================================== */
+    :root { --sk-atlas: url("../assets/ui/sk_atlas.webp?v=63.4"); }
+    /* [v63.1] 회피 버튼이 왼쪽에 붙어 무리 폭이 258px 로 넓어졌다 */
+    .action-cluster { position: absolute; right: 10px; bottom: 10px; width: 258px; height: 196px; pointer-events: none; }
+    .t-btn {
+      position: absolute; border: 0; padding: 0; background: none; border-radius: 50%;
+      display: block; overflow: hidden; color: #fff;
+      pointer-events: auto; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.62));
+      -webkit-tap-highlight-color: transparent; touch-action: none;
+      transition: transform 0.07s ease-out;
+    }
+    /* 누를 때 한 번 번쩍이는 빛 */
+    .t-btn::after {
+      content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+      background: radial-gradient(circle at 50% 44%, rgba(255, 255, 255, 0.74), rgba(255, 244, 214, 0.26) 52%, transparent 72%);
+      opacity: 0; transition: opacity 0.24s ease-out;
+    }
+    .t-btn:active, .t-btn.pressed { transform: scale(0.91); }
+    .t-btn:active::after, .t-btn.pressed::after { opacity: 1; transition: opacity 0.05s linear; }
+    .t-btn small { display: none; }
+
+    /* 24종 원형 메달 아틀라스 (144px × 6열 × 4행) — 요소 크기에 맞춰 통째로 스케일 */
+    .sk-ico {
+      display: block; width: 100%; height: 100%; pointer-events: none;
+      background-image: var(--sk-atlas); background-repeat: no-repeat;
+      background-size: 600% 400%;
+      background-position: calc(var(--ix, 0) * 20%) calc(var(--iy, 0) * 33.3333%);
+    }
+    .sk-ico.card-ico {
+      width: 40px; height: 40px; flex: 0 0 40px; border-radius: 50%;
+      box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.28), 0 3px 8px rgba(0, 0, 0, 0.45);
+    }
+    .sk-ico.ce-ico { width: 18px; height: 18px; flex: 0 0 18px; border-radius: 50%; }
+    .sk-ico.ce-add-ico { width: 15px; height: 15px; flex: 0 0 15px; border-radius: 50%; }
+
+    /* [v63.1] 🌀 회피 — 스킬 기둥 왼쪽, 손가락이 닿는 자리 */
+    #btn-dodge { left: 0; bottom: 26px; width: 68px; height: 68px;
+      background: radial-gradient(circle at 50% 42%, rgba(147, 197, 253, 0.30), rgba(30, 58, 138, 0.42) 62%, rgba(8, 10, 20, 0.55));
+      box-shadow: inset 0 0 0 2px rgba(147, 197, 253, 0.55); }
+    #btn-dodge .dg-ico {
+      display: block; width: 100%; height: 100%;
+      background-repeat: no-repeat; background-position: 50% 48%; background-size: 56% 56%;
+      background-image: url("data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cg fill='none' stroke='%23e0f2fe' stroke-width='4' stroke-linecap='round'%3E%3Ccircle cx='30' cy='12' r='5' fill='%23e0f2fe' stroke='none'/%3E%3Cpath d='M27 20 L21 29 L27 37'/%3E%3Cpath d='M21 29 L13 33'/%3E%3Cpath d='M27 20 L35 26'/%3E%3Cpath d='M9 11 H18'/%3E%3Cpath d='M5 19 H14'/%3E%3Cpath d='M7 41 H17'/%3E%3C/g%3E%3C/svg%3E");
+    }
+    #btn-dodge .cd-wrap { inset: 3px; }
+    /* [v63.1] 포탈 안내문(가운데·아래)이 회피 버튼을 덮으면 안내문이 먼저 눌린다 — 버튼 아래로 내린다 */
+    #interact-prompt { z-index: 14; }
+    #btn-dodge.ready { animation: dgReady 0.5s ease-out; }
+    @keyframes dgReady { 0% { filter: drop-shadow(0 0 10px rgba(147,197,253,0.95)); } 100% { filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.62)); } }
+    #btn-atk { right: 0; bottom: 0; width: 96px; height: 96px; }
+    #btn-jmp { right: 2px; bottom: 102px; width: 64px; height: 64px; }
+    /* 스킬 1·2 = 콤보 묶음 버튼 — 콤보 순서대로 다음 스킬 아이콘으로 순환 */
+    #btn-skill1 { right: 98px; bottom: 0; width: 84px; height: 84px; }
+    #btn-skill2 { right: 98px; bottom: 88px; width: 84px; height: 84px; }
+    #btn-skill1 .sk-name, #btn-skill2 .sk-name,
+    #btn-skill1 .sk-cost, #btn-skill2 .sk-cost { display: none; }
+
+    /* 재사용 대기·기력 부족 — 어두운 막이 위에서부터 걷히며 아래에서 차오른다 */
+    .cd-wrap {
+      /* 메달 그림(칸 안쪽 4px 여백)과 같은 원 — 버튼 테두리에 어두운 테가 남지 않게 3px 들인다 */
+      position: absolute; inset: 3px; border-radius: 50%; overflow: hidden; pointer-events: none;
+      opacity: 0; transition: opacity 0.14s linear;
+    }
+    .cd-wrap.on { opacity: 1; }
+    .cd-dark {
+      position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+      background: linear-gradient(180deg, rgba(6, 10, 20, 0.50), rgba(4, 7, 14, 0.74));
+      transform-origin: 50% 0%; transform: scaleY(1); will-change: transform;
+    }
+    .cd-edge {
+      position: absolute; left: -8%; right: -8%; top: -1px; height: 2px; pointer-events: none;
+      background: linear-gradient(90deg, rgba(253, 230, 138, 0), rgba(253, 230, 138, 0.95) 28%,
+                  rgba(255, 255, 255, 0.98) 50%, rgba(253, 230, 138, 0.95) 72%, rgba(253, 230, 138, 0));
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.85); will-change: transform;
+    }
+    .cd-flash {
+      position: absolute; inset: 0; border-radius: 50%; pointer-events: none; opacity: 0;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.92) 0%, rgba(253, 230, 138, 0.6) 40%, rgba(253, 230, 138, 0) 70%);
+    }
+    .cd-flash.on { animation: cdFlash 0.44s ease-out 1; }
+    @keyframes cdFlash { 0% { opacity: 0; } 18% { opacity: 0.95; } 100% { opacity: 0; } }
+    #btn-skill1.short .sk-ico, #btn-skill2.short .sk-ico { filter: saturate(0.62) brightness(0.86); }
+    #btn-skill1.empty .sk-ico, #btn-skill2.empty .sk-ico { filter: grayscale(0.75) brightness(0.55); }
+
+    /* [v48] 무공 창 — 스킬 콤보 순서 편집기 */
+    .combo-editor {
+      flex: 0 0 auto;
+      background: rgba(16, 20, 28, 0.94);
+      border: 1px solid rgba(235, 198, 125, 0.35);
+      border-radius: 10px;
+      padding: 7px 8px;
+      margin-bottom: 6px;
+      max-height: 44vh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+    }
+    .ce-head { font-size: 11px; font-weight: 800; color: #f5d0a3; margin-bottom: 5px; line-height: 1.35; }
+    .ce-head em { display: block; font-style: normal; font-size: 9.5px; color: #7dd3fc; font-weight: 700; margin-top: 1px; }
+    .ce-slots { display: flex; gap: 6px; }
+    .ce-slot { flex: 1 1 0; min-width: 0; background: rgba(8, 11, 16, 0.78); border: 1px solid rgba(120, 140, 170, 0.25); border-radius: 8px; padding: 5px 6px; }
+    .ce-slot-head { display: flex; justify-content: space-between; font-size: 10px; font-weight: 900; color: #fbbf24; margin-bottom: 3px; }
+    .ce-slot-head span { color: #94a3b8; }
+    .ce-row { display: flex; align-items: center; justify-content: space-between; gap: 3px; background: rgba(30, 36, 48, 0.9); border-radius: 6px; padding: 3px 4px; margin-bottom: 3px; }
+    .ce-row b { flex: 1 1 auto; min-width: 0; font-size: 10px; font-weight: 800; color: #e5e7eb; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ce-btns { display: flex; gap: 2px; flex: 0 0 auto; }
+    .ce-btns button { width: 23px; height: 23px; border-radius: 5px; border: 1px solid #475569; background: #1e2430; color: #cbd5e1; font-size: 10px; font-weight: 800; padding: 0; }
+    .ce-btns button:disabled { opacity: 0.3; }
+    .ce-btns button.del { border-color: #b91c1c; color: #fecaca; }
+    .ce-add { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+    .ce-add-btn { display: inline-flex; align-items: center; gap: 3px; border: 1px dashed #475569; background: transparent; color: #a5b4fc; font-size: 9.5px; font-weight: 800; border-radius: 5px; padding: 3px 5px; }
+    .ce-add-btn:disabled { opacity: 0.35; }
+    .ce-empty, .ce-none { font-size: 9.5px; color: #64748b; }
+
+
+    /* 공통 대형 모달 */
+    .full-modal {
+      /* [v48] 세로 화면에서는 게임 띠가 낮아 absolute 면 모달이 띠 안에 갇힌다 — 화면 전체를 덮는다 */
+      position: fixed; inset: 0; background: rgba(8, 10, 15, 0.96);
+      display: none; flex-direction: column; z-index: 40; pointer-events: auto; padding: 14px; gap: 10px;
+    }
+    .full-modal.open { display: flex; }
+    .modal-top {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid rgba(251, 191, 36, 0.3); padding-bottom: 8px;
+    }
+    .modal-top h2 { font-size: 16px; color: #fbbf24; }
+    .btn-close {
+      background: #b91c1c; color: #fff; border: none; border-radius: 6px;
+      padding: 6px 14px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .tab-row { display: flex; gap: 8px; }
+    .tab-btn {
+      padding: 6px 12px; background: #1e293b; color: #cbd5e1;
+      border: 1px solid #475569; border-radius: 6px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+    .tab-btn.active { background: #b45309; color: #fff; border-color: #fbbf24; }
+    .scroll-grid {
+      flex: 1 1 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+      overflow-y: auto; -webkit-overflow-scrolling: touch;
+      touch-action: pan-y; overscroll-behavior: contain;
+      padding-right: 4px; min-height: 0; max-height: 100%;
+    }
+    /* [v32] 전역 * { touch-action: none } 이 모달 안 카드/버튼까지 막아 스크롤이 안 되던 문제 */
+    .scroll-grid, .scroll-grid * { touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+    .full-modal { overflow: hidden; }
+    .full-modal .tab-row { flex: 0 0 auto; }
+    .card-item {
+      background: #171c28; border: 1px solid #334155; border-radius: 8px; padding: 9px 11px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 6px; font-size: 12px;
+    }
+    .card-item h4 { color: #fde68a; font-size: 13px; display: flex; justify-content: space-between; }
+    .card-item p { color: #cbd5e1; font-size: 11px; line-height: 1.4; }
+    /* [v50] 무공 창 — 카드 왼쪽에 그 스킬의 원형 메달 아이콘 */
+    .ci-main { display: flex; align-items: flex-start; gap: 7px; }
+    .ci-txt { flex: 1 1 auto; min-width: 0; }
+    /* 좁은 카드에서도 이름이 단어 중간에서 끊기지 않게 — 배지는 이름 아래 줄로 */
+    .card-item h4 { word-break: keep-all; }
+    .ci-txt p { word-break: keep-all; }
+    .ci-txt h4 { flex-direction: column; align-items: flex-start; gap: 1px; }
+    .card-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+    .btn-buy {
+      background: #059669; color: #fff; border: none; border-radius: 5px;
+      padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .btn-buy:disabled { background: #374151; color: #9ca3af; cursor: not-allowed; }
+    .btn-equip {
+      background: #2563eb; color: #fff; border: none; border-radius: 5px;
+      padding: 5px 9px; font-size: 11px; font-weight: 700; cursor: pointer; margin-left: 4px;
+    }
+    .map-body { flex: 1; display: flex; gap: 12px; overflow: hidden; }
+    .map-left { flex: 1.1; background: #141822; border: 1px solid #7c5e2c; border-radius: 8px; overflow: hidden; }
+    #map-canvas { width: 100%; height: 100%; display: block; cursor: pointer; }
+    .map-right { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .stage-item {
+      background: #1e2433; border: 1px solid #374151; border-radius: 7px;
+      padding: 7px 9px; text-align: left; color: #f3f4f6; cursor: pointer; font-size: 12px;
+    }
+    .stage-item.town-stage { border-color: #10b981; background: rgba(6, 78, 59, 0.35); }
+    .stage-item.boss-stage { grid-column: 1 / -1; border-color: #c084fc; background: rgba(88, 28, 135, 0.42); }
+    .stage-item.active { box-shadow: 0 0 0 2px #fbbf24 inset; }
+
+    .modal-screen {
+      position: absolute; inset: 0; background: rgba(10, 12, 18, 0.94);
+      display: none; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 20px; z-index: 35; pointer-events: auto;
+    }
+    .modal-screen.active { display: flex; }
+    .modal-screen h1 { font-size: 28px; color: #fbbf24; margin-bottom: 10px; }
+    .modal-screen p { max-width: 660px; line-height: 1.65; color: #d6d3d1; margin-bottom: 20px; font-size: 14px; }
+    .btn-primary {
+      background: #b91c1c; color: #fff; border: 1px solid #f59e0b;
+      padding: 12px 28px; font-size: 16px; font-weight: 700; border-radius: 8px; cursor: pointer;
+    }
+
+    /* [v52] 타이틀 화면에서는 게임 HUD(최상단 듀얼 HUD·☰ 메뉴·터치 버튼)를 감춘다 */
+    body.title-on #hud-pair,
+    body.title-on .hud,
+    body.title-on #menu-toggle,
+    body.title-on #touch-controls,
+    body.title-on #interact-prompt { opacity: 0 !important; pointer-events: none !important; }
+
+    /* =====================================================================
+       [v52] 움직이는 타이틀 — 3.0MB GIF을 animated WebP(0.7MB)로 줄여 배경에 깔고,
+       이미지 하단에 뭉개진 PRESS ANY BUTTON 문구 위를 금테 버튼 3개로 덮는다.
+       가로·세로 어느 쪽에서도 비율이 깨지지 않게 cover + vmin 단위만 쓴다.
+       ===================================================================== */
+    #start-modal {
+      --title-anim: url("../assets/ui/title_anim.webp?v=63.4");
+      background: #05070b;
+      padding: 0;
+      overflow: hidden;
+      justify-content: flex-end;
+    }
+    #start-modal .title-bg {
+      position: absolute; inset: 0;
+      background-image: var(--title-anim);
+      background-size: cover;
+      background-position: center 42%;
+      background-repeat: no-repeat;
+      image-rendering: auto;
+    }
+    #start-modal .title-scrim {
+      position: absolute; inset: 0; pointer-events: none;
+      background:
+        radial-gradient(125% 72% at 50% 30%, rgba(4, 6, 10, 0) 42%, rgba(4, 6, 10, 0.52) 100%),
+        linear-gradient(180deg, rgba(4, 6, 10, 0.34) 0%, rgba(4, 6, 10, 0.02) 26%,
+          rgba(4, 6, 10, 0.18) 56%, rgba(4, 6, 10, 0.84) 82%, rgba(4, 6, 10, 0.97) 100%);
+    }
+    #start-modal .title-bottom {
+      position: relative; z-index: 2;
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+      gap: clamp(4px, 1.1vmin, 9px);
+      width: 100%;
+      padding: 0 clamp(6px, 2.2vmin, 18px) clamp(8px, 2.4vmin, 20px);
+    }
+    #start-save-hint {
+      display: none;
+      max-width: 100%;
+      padding: 2px clamp(6px, 1.6vmin, 12px);
+      border-radius: 999px;
+      background: rgba(6, 10, 16, 0.62);
+      border: 1px solid rgba(125, 211, 252, 0.32);
+      color: #9fd8f7;
+      font-size: clamp(8.5px, 1.55vmin, 11.5px);
+      font-weight: 700;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .title-actions {
+      display: flex; gap: clamp(5px, 1.25vmin, 10px);
+      align-items: stretch; justify-content: center;
+      max-width: 100%;
+    }
+    .title-btn {
+      position: relative;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 1px;
+      min-width: clamp(82px, 23vmin, 146px);
+      padding: clamp(5px, 1.25vmin, 10px) clamp(7px, 1.9vmin, 18px) clamp(4px, 1vmin, 8px);
+      background: linear-gradient(180deg, rgba(32, 25, 15, 0.92) 0%, rgba(11, 9, 7, 0.95) 100%);
+      border: 1px solid #c8a24a;
+      border-radius: 4px;
+      color: #f6e6bd;
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow: 0 0 0 1px rgba(18, 12, 4, 0.9), inset 0 0 0 1px rgba(255, 226, 160, 0.17), 0 7px 20px rgba(0, 0, 0, 0.58);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+    }
+    /* 조선풍 모서리 장식 — 금테 양옆의 작은 마름모 */
+    .title-btn::before, .title-btn::after {
+      content: ""; position: absolute; width: 5px; height: 5px;
+      margin-top: -3px; top: 50%;
+      border: 1px solid #e8c877; background: #241809;
+      transform: rotate(45deg);
+    }
+    .title-btn::before { left: -3px; }
+    .title-btn::after { right: -3px; }
+    .title-btn b {
+      font-family: "Batang", "바탕", "Apple SD Gothic Neo", serif;
+      font-size: clamp(12px, 2.55vmin, 18px);
+      font-weight: 700; letter-spacing: 0.06em; line-height: 1.15;
+      text-shadow: 0 1px 0 #000, 0 0 12px rgba(255, 196, 90, 0.28);
+    }
+    .title-btn em {
+      font-style: normal;
+      font-size: clamp(8px, 1.45vmin, 10.5px);
+      color: #b8a173; letter-spacing: 0.02em;
+      max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .title-btn:hover { border-color: #f0cf82; box-shadow: 0 0 0 1px rgba(18, 12, 4, 0.9), inset 0 0 0 1px rgba(255, 236, 186, 0.34), 0 9px 24px rgba(0, 0, 0, 0.62); }
+    .title-btn:active { transform: translateY(1px) scale(0.986); }
+    .title-btn.primary {
+      background: linear-gradient(180deg, rgba(104, 20, 20, 0.95) 0%, rgba(48, 9, 9, 0.96) 100%);
+      border-color: #f0c879;
+    }
+    .title-btn.primary b { color: #ffeab9; }
+    .title-btn.hidden { display: none; }
+    @media (orientation: portrait) {
+      .title-btn { min-width: clamp(80px, 26vmin, 116px); }
+      #start-modal .title-bottom { padding-bottom: clamp(6px, 1.6vmin, 12px); }
+    }
+
+    /* 오프닝 프롤로그 서막 오버레이 */
+    #prologue-overlay {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(180deg, rgba(7, 9, 15, 0.14) 0%, rgba(7, 9, 15, 0.45) 55%, rgba(7, 9, 15, 0.88) 100%),
+        url("../assets/ui/prologue_bg.jpg?v=63.4") center center / cover no-repeat;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 18px 24px 22px;
+      z-index: 45;
+      text-align: center;
+    }
+    #prologue-overlay.active { display: flex; }
+    .prologue-box {
+      max-width: 740px;
+      width: 100%;
+      background: rgba(10, 12, 18, 0.72);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(251, 191, 36, 0.52);
+      border-radius: 14px;
+      padding: 26px 24px 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.85);
+    }
+    .prologue-badge {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #fbbf24;
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      border-radius: 999px;
+      padding: 3px 12px;
+      margin-bottom: 14px;
+    }
+    .prologue-lines {
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      min-height: 150px;
+      justify-content: center;
+      margin-bottom: 18px;
+    }
+    .prologue-line {
+      font-size: 15px;
+      line-height: 1.65;
+      color: #f4efe6;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    .prologue-line.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .prologue-line.accent {
+      color: #fde68a;
+      font-weight: 700;
+    }
+    .prologue-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #9ca3af;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      padding-top: 12px;
+    }
+    .prologue-btns {
+      display: flex;
+      gap: 8px;
+    }
+    .prologue-btn {
+      background: linear-gradient(135deg, #d97706, #b45309);
+      color: #fffbeb;
+      border: none;
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .prologue-btn.skip {
+      background: rgba(255, 255, 255, 0.1);
+      color: #d1d5db;
+      font-weight: 600;
+    }
+    /* [v36] 커맨드 무공 배지 */
+    .cmd-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px 12px 4px;
+    }
+    .cmd-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #e0f2fe;
+      background: rgba(14, 116, 144, 0.28);
+      border: 1px solid rgba(103, 232, 249, 0.45);
+      border-radius: 999px;
+      padding: 3px 9px;
+      white-space: nowrap;
+    }
+    .cmd-chip b {
+      color: #fde047;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+    .cmd-badge {
+      color: #fde047 !important;
+      background: rgba(14, 116, 144, 0.35);
+      border: 1px solid rgba(103, 232, 249, 0.5);
+      border-radius: 999px;
+      padding: 1px 8px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+/* [v37] 장비 인벤토리 · 6등급 · 경험치 강화 */
+:root { --gear-atlas: url("../assets/ui/gear_atlas.webp?v=63.4"); }
+.gi {
+  display: inline-block; width: 44px; height: 44px; flex: 0 0 auto;
+  background-image: var(--gear-atlas); background-repeat: no-repeat;
+  background-size: 1000% 400%;
+}
+.gi.big { width: 76px; height: 76px; }
+.cur-exp { color: #a78bfa; }
+
+#gear-toasts {
+  /* HUD(좌상단)·조이스틱(좌하단)을 피해 왼쪽 중단에 쌓는다 */
+  position: absolute; left: 12px; bottom: calc(172px + env(safe-area-inset-bottom, 0px)); top: auto; z-index: 38;
+  display: flex; flex-direction: column-reverse; gap: 6px; pointer-events: none;
+  max-width: min(60vw, 300px);
+}
+@media (orientation: portrait) {
+  #gear-toasts { bottom: auto; top: 46%; }
+}
+.gear-toast {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(9, 12, 18, 0.95);
+  border: 1px solid #fbbf24; border-left-width: 4px; border-radius: 8px;
+  padding: 5px 10px 5px 5px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.62);
+  animation: gtIn 0.26s ease-out;
+}
+.gear-toast .gi { width: 34px; height: 34px; }
+.gear-toast .gt-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.gear-toast b { font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gear-toast em { font-size: 10.5px; color: #cbd5e1; font-style: normal; }
+.gear-toast.out { animation: gtOut 0.3s ease-in forwards; }
+@keyframes gtIn { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+@keyframes gtOut { to { opacity: 0; transform: translateX(-16px); } }
+
+/* 목록·수치가 많은 화면이라 레터박스에 갇히지 않고 화면 전체를 쓴다 */
+#gear-modal { position: fixed; inset: 0; z-index: 80; background: rgba(6, 8, 13, 0.985); padding: 14px; gap: 10px; }
+#gear-modal .modal-top h2 { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gear-exp {
+  font-size: 11px; font-weight: 800; color: #ddd6fe; letter-spacing: 0.3px;
+  background: rgba(109, 40, 217, 0.35); border: 1px solid #7c3aed;
+  border-radius: 999px; padding: 2px 9px;
+}
+.gear-exp b { color: #fff; }
+.gear-tabs .tab-btn { min-width: 74px; }
+
+.gear-equip-row { display: flex; gap: 6px; flex: 0 0 auto; }
+.eq-slot {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px;
+  background: #141822; border: 1px solid #334155; border-radius: 8px;
+  padding: 5px 7px; cursor: pointer;
+}
+.eq-slot.empty { cursor: default; opacity: 0.62; }
+.eq-slot .gi { width: 38px; height: 38px; }
+.eq-slot .eq-meta { display: flex; flex-direction: column; min-width: 0; line-height: 1.22; }
+.eq-slot .eq-label { font-size: 9.5px; color: #a8a29e; font-weight: 800; letter-spacing: 0.4px; }
+.eq-slot b { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eq-slot em { font-size: 10px; color: #cbd5e1; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.eq-slot .eq-none { font-size: 11.5px; color: #64748b; }
+
+.gear-body { flex: 1 1 auto; display: flex; gap: 10px; min-height: 0; overflow: hidden; }
+.gear-list-wrap { flex: 1.05; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.gear-filters { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 6px; flex: 0 0 auto; }
+.gear-filters .chip {
+  background: #1e293b; color: #cbd5e1; border: 1px solid #475569; border-radius: 999px;
+  font-size: 11px; font-weight: 700; padding: 4px 10px; cursor: pointer;
+}
+.gear-filters .chip.active { background: #b45309; border-color: #fbbf24; color: #fff; }
+.gear-filters .chip.sell { margin-left: auto; background: #3f1d1d; border-color: #b91c1c; color: #fecaca; }
+
+.gear-list {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto;
+  touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 5px; padding-right: 4px;
+}
+.gear-list-empty { color: #94a3b8; font-size: 12px; line-height: 1.6; padding: 18px 10px; text-align: center; }
+.gear-card {
+  display: flex; align-items: center; gap: 8px; cursor: pointer;
+  background: #171c28; border: 1px solid #334155; border-radius: 8px;
+  padding: 5px 8px; min-width: 0;
+}
+.gear-card.sel { outline: 2px solid #fbbf24; outline-offset: -2px; }
+.gear-card .gc-main { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; flex: 1; }
+.gear-card .gc-main b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gear-card .gc-main em { font-size: 10px; color: #a8a29e; font-style: normal; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gear-card .gc-stat { font-size: 10.5px; color: #e2e8f0; }
+.gear-card .gc-tags { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 10px; color: #fbbf24; }
+.gear-card .tag-eq { font-style: normal; font-size: 9.5px; font-weight: 800; color: #052e16; background: #4ade80; border-radius: 4px; padding: 0 4px; }
+
+.gear-detail {
+  flex: 1; min-width: 0; overflow-y: auto;
+  background: #0f131c; border: 1px solid rgba(235, 198, 125, 0.32); border-radius: 9px;
+  padding: 10px; touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+}
+.gd-help { color: #cbd5e1; font-size: 12px; line-height: 1.65; }
+.gd-help b { color: #fbbf24; display: block; margin-bottom: 6px; font-size: 13px; }
+.gd-help p { margin: 0 0 8px; }
+.gd-help em { color: #fde68a; font-style: normal; }
+.gd-head { display: flex; gap: 10px; align-items: center; }
+.gd-title { min-width: 0; }
+.gd-name { font-size: 15px; font-weight: 900; }
+.gd-name em { font-style: normal; color: #fef3c7; font-size: 13px; }
+.gd-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
+.g-tag { font-size: 9.5px; font-weight: 800; color: #cbd5e1; border: 1px solid #475569; border-radius: 4px; padding: 1px 5px; }
+.gd-sec { margin-top: 9px; }
+.gd-sec h5 { font-size: 10.5px; color: #93c5fd; letter-spacing: 0.4px; margin: 0 0 3px; font-weight: 800; }
+.plus-note { color: #fbbf24; font-weight: 700; }
+.gd-row { display: flex; align-items: baseline; gap: 6px; font-size: 11.5px; padding: 2px 0; border-bottom: 1px dashed rgba(148, 163, 184, 0.16); }
+.gd-row > span { color: #cbd5e1; flex: 1; min-width: 0; }
+.gd-row > b { color: #f8fafc; font-weight: 800; }
+.gd-row.muted > span { color: #94a3b8; }
+.gd-row.opt > span { color: #c4b5fd; }
+.gd-row .cmp { margin-left: 5px; font-style: normal; font-size: 10.5px; font-weight: 800; }
+.cmp.up { color: #4ade80; }
+.cmp.down { color: #f87171; }
+.gd-empty { font-size: 11px; color: #64748b; padding: 2px 0; }
+.gd-msg { margin: 8px 0 2px; font-size: 11.5px; font-weight: 800; line-height: 1.45; background: rgba(255,255,255,0.05); border-radius: 6px; padding: 5px 7px; }
+.gd-enh { margin-top: 10px; border: 1px solid rgba(124, 58, 237, 0.5); background: rgba(76, 29, 149, 0.16); border-radius: 8px; padding: 8px; }
+.gd-enh-title { font-size: 11.5px; font-weight: 800; color: #ddd6fe; margin-bottom: 5px; }
+.gd-enh-title b { color: #fde68a; }
+.gd-enh-grid { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; font-size: 11px; }
+.gd-enh-grid span { color: #a8a29e; }
+.gd-enh-grid b { color: #f8fafc; font-weight: 800; }
+.gd-enh-grid b em { font-style: normal; color: #94a3b8; font-weight: 600; }
+.gd-enh-grid b.lack { color: #f87171; }
+.gd-enh-grid b.up { color: #86efac; font-size: 10.5px; }
+.gd-enh-grid b.down { color: #fca5a5; font-size: 10.5px; }
+.gd-enh-max { font-size: 11.5px; color: #fbbf24; font-weight: 800; }
+.gd-actions { display: flex; gap: 6px; margin-top: 9px; }
+.gbtn {
+  flex: 1; border: 1px solid #475569; border-radius: 7px; padding: 8px 6px;
+  font-size: 11.5px; font-weight: 800; cursor: pointer; color: #e2e8f0; background: #1e293b;
+}
+.gbtn.primary { background: #1d4ed8; border-color: #60a5fa; color: #fff; }
+.gbtn.ghost { background: #1f2937; }
+.gbtn.danger { background: #7f1d1d; border-color: #f87171; color: #fee2e2; }
+.gbtn.enh { width: 100%; margin-top: 6px; background: linear-gradient(180deg, #7c3aed, #5b21b6); border-color: #c4b5fd; color: #fff; }
+.gbtn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+@media (max-height: 560px) and (min-width: 620px) {
+  /* 가로로 눕힌 폰 — 목록과 상세를 나란히 */
+  .gear-body { flex-direction: row; }
+  .gear-list { max-height: none; }
+  .gear-equip-row { gap: 4px; }
+  .eq-slot { padding: 3px 5px; }
+  .eq-slot .gi { width: 26px; height: 26px; }
+  .eq-slot em { display: none; }
+  .gear-detail { padding: 7px; }
+  .gd-enh { margin-top: 6px; padding: 6px; }
+}
+@media (max-width: 760px) {
+  #gear-modal { padding: 10px; gap: 7px; }
+  #gear-modal .modal-top h2 { font-size: 14px; }
+  .gear-equip-row { gap: 4px; }
+  .eq-slot { padding: 4px 5px; gap: 4px; }
+  .eq-slot .gi { width: 30px; height: 30px; }
+  .eq-slot b { font-size: 10.5px; }
+  .eq-slot em { display: none; }
+  .gear-body { flex-direction: column; }
+  .gear-list-wrap { flex: 0 0 auto; }
+  .gear-list { max-height: 34vh; }
+  .gear-detail { flex: 1 1 auto; padding: 8px; }
+  .gi { width: 40px; height: 40px; }
+  .gd-actions .gbtn { padding: 7px 4px; font-size: 11px; }
+}
+
+    /* =====================================================================
+       [v59.2] 최상단 좌우 듀얼 HUD — 강찬(좌상단) · 새령(우상단, 좌우 반전)
+       — 프레임 그림·10칸 게이지·글자는 dhPaintPanel() 이 캔버스에 그린다
+       — 자리·크기는 dhLayout() 이 실제 화면을 재서 픽셀로 잡는다
+         (가로: 화면 폭 47%씩 / 세로: 띠 높이에 맞춰 줄임)
+       — 왼쪽 미니맵·퀘스트 칸은 --hudp-h 만큼 내려앉아 HUD 와 절대 겹치지 않는다
+       ===================================================================== */
+    #hud-pair {
+      position: absolute;
+      inset: 0;
+      z-index: 13;
+      pointer-events: none;
+    }
+    #hud-pair .hudp {
+      position: absolute;
+      top: var(--hudp-top, 2px);
+      pointer-events: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: filter 0.18s linear;
+    }
+    #hud-pair .hudp.kc { left: 4px; }
+    #hud-pair .hudp.sr { right: 4px; }
+    /* [v62.3] 계단 꼭대기(y<130)에서는 상단 HP 바를 흐리게 — 캐릭터가 HUD 뒤로 가리지 않게 */
+    #hud-pair .hudp { transition: filter 0.18s linear, opacity 0.18s linear; }
+    #hud-pair.dim .hudp { opacity: 0.26; }
+    #hud-pair .hudp canvas { display: block; width: 100%; height: 100%; }
+    /* 지금 조작 중이 아닌 파트너 HUD — 톡 누르면 교대 */
+    #hud-pair .hudp.alt { pointer-events: auto; cursor: pointer; }
+    #hud-pair .hudp.alt:active { filter: brightness(1.22); }
+
+    /* 가운데 — 지역·레벨 배지 + ☰ 메뉴 (두 HUD 사이 상단) */
+    .hud-center {
+      position: absolute;
+      top: 3px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 2;
+    }
+    /* ☰·지역 배지는 두 프레임(캔버스)보다 위에 있어야 눌린다 */
+    .hud { z-index: 15; }
+    .zone-badge {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 9px 3px;
+      border-radius: 999px;
+      background: rgba(10, 13, 19, 0.92);
+      border: 1px solid rgba(205, 170, 105, 0.55);
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.6);
+      font-size: clamp(9px, 1.4vh, 11.5px);
+      font-weight: 800;
+      color: #efe6d2;
+      white-space: nowrap;
+      max-width: 56vw;
+      overflow: hidden;
+      text-shadow: 0 1px 2px #000;
+    }
+    .zone-badge b { color: #fbbf24; font-weight: 900; }
+    .zone-badge i { font-style: normal; color: #cbd5e1; font-weight: 700; }
+    .zone-badge .zb-sep { width: 1px; height: 10px; background: rgba(205, 170, 105, 0.5); flex: 0 0 auto; }
+    /* ☰ 는 배지와 같은 높이의 납작한 칩으로 — 두 프레임 위쪽 띠를 넘지 않게 */
+    .hud-center .menu-btn {
+      padding: 3px 9px 4px;
+      font-size: 11px;
+      border-radius: 999px;
+      min-height: 0;
+      line-height: 1.15;
+    }
+
+    /* [v38] ☰ 메뉴 — 새 게임(초기화) 버튼 */
+    .menu-item.danger { background: rgba(80, 24, 24, 0.85); border-color: #b91c1c; color: #fecaca; }
+    .menu-item.danger em { color: #fca5a5; }
+
+    /* [v38] 새 게임 확인 — 미니앱에는 시스템 확인창이 없어 페이지 안에서 묻는다 */
+    #reset-confirm {
+      position: fixed; inset: 0; z-index: 95;
+      display: none; align-items: center; justify-content: center;
+      background: rgba(4, 6, 10, 0.78);
+      padding: 18px;
+    }
+    #reset-confirm.open { display: flex; }
+    #reset-confirm .rc-box {
+      width: min(92vw, 380px);
+      background: #11151f;
+      border: 1px solid rgba(235, 198, 125, 0.42);
+      border-radius: 12px;
+      padding: 16px 16px 14px;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.8);
+    }
+    #reset-confirm h3 { font-size: 15px; color: #fecaca; margin-bottom: 8px; }
+    #reset-confirm p { font-size: 12px; line-height: 1.6; color: #cbd5e1; margin-bottom: 12px; }
+    #reset-confirm .rc-btns { display: flex; gap: 8px; }
+    #reset-confirm .gbtn { flex: 1; padding: 10px 8px; }
+
+    /* =====================================================================
+       [v38] 인벤토리 터치 스크롤 수정
+       전역 * { touch-action: none } 이 목록 카드·버튼 같은 자손까지 막아
+       손가락 스와이프가 스크롤로 전달되지 않던 문제를 모달 전체에서 푼다.
+       ===================================================================== */
+    #gear-modal, #gear-modal *, #inv-modal, #inv-modal * {
+      touch-action: pan-y;
+      -webkit-overflow-scrolling: touch;
+    }
+    #gear-modal .gear-body,
+    #gear-modal .gear-list-wrap,
+    #gear-modal .gear-list,
+    #gear-modal .gear-detail {
+      min-height: 0;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+    }
+    #gear-modal .gear-list,
+    #gear-modal .gear-detail { overflow-y: auto; touch-action: pan-y; }
+    #gear-modal .gear-list > *, #gear-modal .gear-detail > * { touch-action: pan-y; }
+    #gear-modal .gear-filters, #gear-modal .gear-equip-row, #gear-modal .modal-top, #gear-modal .tab-row { flex: 0 0 auto; }
+    @media (orientation: portrait) {
+      /* [v48] 세로 띠(약 232px)에서는 왼쪽 위 칸을 더 좁게 — 가로 슬라이드 메뉴 자리를 비켜 준다 */
+      .left-hud { width: 138px; max-width: 138px; }
+      .minimap { width: 72px; height: 72px; }
+      /* [v48.1] 세로에서도 라벨을 남겨 미니맵 줄과 퀘스트 칸 폭을 맞춘다 */
+      .mm-cap b { font-size: 9px; }
+      .mm-cap em { font-size: 8px; }
+      .wave-box { padding: 2px 5px 3px; }
+      .wave-box .qb-sum { font-size: 8.5px; }
+      .wave-box strong { font-size: 10px; }
+      .wave-box .wave-do { font-size: 8px; }
+      .wave-box .quest-tracker { font-size: 8px; }
+      .ms-item { padding: 6px 6px; font-size: 10px; gap: 2px; min-height: 32px; }
+      .ms-item em { display: none; }
+      .ms-item.close { padding: 6px 6px; }
+      #menu-bar { gap: 3px; }
+      /* 세로 띠에서는 버튼 묶음을 0.72배로 줄여 필드와 HUD 자리를 남긴다 */
+      .action-cluster { transform: scale(0.72); transform-origin: 100% 100%; }
+    }
+    /* =====================================================================
+       [v39] 비밀 개발자 맵 에디터 — 일반 화면에서는 흔적도 보이지 않는다
+       ===================================================================== */
+    #editor-toggle { display: none !important; }
+    body.devmode #editor-toggle { display: flex !important; }
+    .ver-badge.dev { color: #86efac; border-color: #22c55e; }
+    #editor-bar, #editor-palette { display: none; position: absolute; left: 0; right: 0; z-index: 40; }
+    body.editing #touch-controls,
+    body.editing #hud-pair,
+    body.editing .hud,
+    body.editing #interact-prompt,
+    body.editing #minimap,
+    body.editing #skill-cutin,
+    body.editing #menu-panel { display: none !important; }
+    body.editing #editor-bar,
+    body.editing #editor-palette { display: flex; }
+    #editor-bar {
+      top: 0; flex-direction: column; gap: 3px; padding: 5px 6px;
+      background: linear-gradient(180deg, rgba(8,10,15,0.97), rgba(8,10,15,0.86));
+      border-bottom: 1px solid #7c5c2a;
+    }
+    .eb-row {
+      display: flex; align-items: center; gap: 5px;
+      overflow-x: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x;
+      scrollbar-width: none; padding-bottom: 1px;
+    }
+    .eb-row::-webkit-scrollbar { height: 0; }
+    .eb-btn {
+      flex: 0 0 auto; padding: 5px 8px; border-radius: 7px; border: 1px solid #4b3b22;
+      background: #1a1f2a; color: #f4e7c9; font-size: 11px; font-weight: 800;
+      font-family: inherit; white-space: nowrap; touch-action: manipulation;
+    }
+    .eb-btn:active { background: #2c3444; }
+    .eb-btn.done { background: #166534; border-color: #22c55e; color: #dcfce7; }
+    .eb-btn.danger { background: #451a1a; border-color: #b91c1c; color: #fecaca; }
+    .eb-btn.arm { background: #7f1d1d; border-color: #f87171; }
+    .eb-btn.on { background: #1e3a8a; border-color: #60a5fa; color: #dbeafe; }
+    .eb-zone { flex: 0 0 auto; font-size: 10px; font-weight: 800; color: #fbd38d; white-space: nowrap; padding: 0 3px; }
+    .eb-edit { display: none; }
+    .eb-edit.active { display: flex; }
+    .eb-sel { flex: 0 0 auto; font-size: 10px; color: #93c5fd; font-weight: 800; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .eb-num { flex: 0 0 auto; font-size: 10px; color: #e2e8f0; font-weight: 800; min-width: 30px; text-align: center; }
+    #editor-palette {
+      bottom: 0; flex-direction: column; gap: 3px; padding: 5px 6px 6px;
+      background: linear-gradient(0deg, rgba(8,10,15,0.98), rgba(8,10,15,0.84));
+      border-top: 1px solid #7c5c2a;
+    }
+    .ep-tabs { display: flex; gap: 4px; overflow-x: auto; touch-action: pan-x; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .ep-tabs::-webkit-scrollbar { height: 0; }
+    .ep-tab {
+      flex: 0 0 auto; padding: 3px 9px; border-radius: 20px; border: 1px solid #3d3324;
+      background: #151a24; color: #cbd5e1; font-size: 10px; font-weight: 800;
+      font-family: inherit; touch-action: manipulation;
+    }
+    .ep-tab.active { background: #b45309; border-color: #fbbf24; color: #fff7e6; }
+    .ep-items {
+      display: flex; gap: 5px; overflow-x: auto; touch-action: pan-x;
+      -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px;
+    }
+    .ep-items::-webkit-scrollbar { height: 0; }
+    .ep-chip {
+      flex: 0 0 auto; width: 54px; padding: 2px; border-radius: 8px; border: 1px solid #33302a;
+      background: #12161e; color: #d6cdb8; font-size: 8.5px; font-weight: 700; font-family: inherit;
+      display: flex; flex-direction: column; align-items: center; gap: 1px; touch-action: manipulation;
+    }
+    .ep-chip.active { border-color: #fbbf24; box-shadow: inset 0 0 0 1px #fbbf24; }
+    .ep-chip .ep-th {
+      width: 46px; height: 40px; display: block; background-repeat: no-repeat;
+      border-radius: 5px; background-color: rgba(40, 46, 58, 0.5);
+    }
+    .ep-chip .ep-th.pan { display: flex; align-items: center; justify-content: center; font-size: 22px; font-style: normal; }
+    .ep-chip span { display: block; line-height: 1.05; max-width: 50px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-style: normal; }
+    /* =====================================================================
+       [v58] 맵 에디터 전용 자유이동 조이스틱 (좌하단)
+       ===================================================================== */
+    #editor-joy {
+      display: none; position: absolute; left: 10px; bottom: 118px; z-index: 41;
+      flex-direction: column; align-items: center; gap: 4px;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+    }
+    body.editing #editor-joy { display: flex; }
+    #ej-ring {
+      position: relative; width: 104px; height: 104px; border-radius: 50%;
+      background: radial-gradient(circle at 50% 50%, rgba(56,189,248,0.18), rgba(8,10,15,0.74) 72%);
+      border: 2px solid rgba(125,211,252,0.55);
+      box-shadow: 0 6px 18px rgba(0,0,0,0.55);
+      touch-action: none;
+    }
+    #ej-ring:after {
+      content: ""; position: absolute; inset: 13px; border-radius: 50%;
+      border: 1px dashed rgba(125,211,252,0.30);
+    }
+    #ej-knob {
+      position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px;
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-size: 15px; color: #e0f2fe;
+      background: radial-gradient(circle at 34% 30%, rgba(186,230,253,0.96), rgba(14,116,144,0.86));
+      border: 2px solid rgba(224,242,254,0.9);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+      pointer-events: none;
+    }
+    .ej-modes { display: flex; gap: 4px; }
+    .ej-mode {
+      padding: 4px 7px; border-radius: 7px; border: 1px solid #3b4a5f;
+      background: rgba(15,20,28,0.92); color: #cbd5e1; font-size: 10px; font-weight: 800;
+      font-family: inherit; touch-action: manipulation; white-space: nowrap;
+    }
+    .ej-mode.on { background: #1d4ed8; border-color: #93c5fd; color: #eff6ff; }
+    .ep-chip .ep-th.emoji { display: flex; align-items: center; justify-content: center; font-size: 22px; font-style: normal; }
+    @media (orientation: portrait) {
+      #editor-joy { bottom: 136px; }
+      #ej-ring { width: 92px; height: 92px; }
+    }
+    #editor-export {
+      position: absolute; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center;
+      background: rgba(4, 6, 10, 0.84); padding: 12px;
+    }
+    #editor-export.open { display: flex; }
+    .ed-box { width: min(560px, 94%); max-height: 86%; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: #10141c; border: 1px solid #7c5c2a; }
+    .ed-box h3 { font-size: 13px; color: #fbd38d; }
+    .ed-box textarea {
+      flex: 1 1 auto; min-height: 130px; width: 100%; resize: none; background: #070a10; color: #a7f3d0;
+      border: 1px solid #2b3547; border-radius: 8px; padding: 8px;
+      font-family: ui-monospace, Menlo, monospace; font-size: 10px; line-height: 1.35; touch-action: pan-y;
+    }
+    .ed-btns { display: flex; gap: 8px; justify-content: flex-end; }
+    #dev-toast {
+      position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%) scale(0.96); z-index: 70;
+      max-width: 86%; padding: 8px 14px; border-radius: 10px; background: rgba(8, 10, 15, 0.95);
+      border: 1px solid #fbbf24; color: #fef3c7; font-size: 12px; font-weight: 800; text-align: center;
+      opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    #dev-toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    /* =====================================================================
+       [v41] 프롤로그 컷신 — 착귀갑사 5장면 (일러스트 · 나레이션 · BGM · 자막)
+       ===================================================================== */
+    #pf-film {
+      position: fixed; inset: 0; z-index: 60; display: none;
+      background: #050505; overflow: hidden; pointer-events: auto;
+      padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    }
+    #pf-film.on { display: block; }
+    #pf-bg {
+      position: absolute; inset: -8%; background-position: center; background-size: cover;
+      filter: blur(18px) brightness(0.4) saturate(0.85); opacity: 0;
+      transition: opacity 0.9s ease; pointer-events: none;
+    }
+    #pf-bg.active { opacity: 1; }
+    #pf-img {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; opacity: 0; transition: opacity 0.9s ease;
+      will-change: transform, opacity; pointer-events: none;
+    }
+    #pf-img.active { opacity: 1; animation: pfZoom 16s linear forwards; }
+    /* 세로로 든 폰에서는 16:9 원화를 잘라내지 않고 통째로 보여 준다 (뒤는 같은 그림의 블러 배경) */
+    @media (orientation: portrait) {
+      #pf-img { object-fit: contain; }
+    }
+    @keyframes pfZoom { from { transform: scale(1); } to { transform: scale(1.08); } }
+    #pf-vignette {
+      position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.62) 0%, transparent 26%, transparent 58%, rgba(0,0,0,0.94) 100%);
+    }
+    #pf-top {
+      position: absolute; top: 14px; left: 18px; right: 18px; z-index: 3;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    #pf-step { color: #e5c17b; letter-spacing: 0.16em; font-size: 12px; font-weight: 700; text-shadow: 0 2px 8px #000; }
+    #pf-skip {
+      padding: 6px 13px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+      color: #e5c17b; background: rgba(15,12,10,0.82); border: 1px solid #9e7b3c;
+      border-radius: 6px; font-family: inherit; cursor: pointer; touch-action: manipulation;
+    }
+    #pf-skip:active { background: #9e7b3c; color: #050505; }
+    #pf-subbox {
+      position: absolute; bottom: 8.5%; left: 50%; transform: translateX(-50%);
+      width: 88%; max-width: 900px; text-align: center; z-index: 3; pointer-events: none;
+    }
+    #pf-sub {
+      font-size: clamp(14px, 2.1vw, 21px); line-height: 1.62; color: #f5efe4;
+      text-shadow: 0 2px 10px #000, 0 0 24px rgba(0,0,0,0.8);
+      opacity: 0; transition: opacity 0.6s ease; word-break: keep-all;
+    }
+    #pf-sub.visible { opacity: 1; }
+    /* [v41.1] 재생이 막혔을 때만 조용히 뜨는 한 줄 안내 (평소엔 display:none) */
+    #pf-hint {
+      position: absolute; left: 50%; bottom: 3.4%; transform: translateX(-50%);
+      z-index: 3; display: none; padding: 5px 13px; border-radius: 999px;
+      font-size: 11px; letter-spacing: 0.04em; color: #f0dfbe; white-space: nowrap;
+      background: rgba(20,16,12,0.72); border: 1px solid rgba(158,123,60,0.7);
+      pointer-events: none;
+    }
+    #pf-hint.on { display: block; }
+    #pf-title {
+      position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px; background: #050505;
+      opacity: 1; transition: opacity 0.8s ease;
+    }
+    #pf-title.gone { opacity: 0; pointer-events: none; }
+    #pf-title h2 {
+      font-size: clamp(32px, 6vw, 56px); font-weight: 900; letter-spacing: 0.22em;
+      color: #e5c17b; text-shadow: 0 0 30px rgba(229,193,123,0.5), 0 4px 18px #000;
+      margin: 0; padding-left: 0.22em;
+    }
+    #pf-title p { margin: 0; font-size: clamp(10px, 1.7vw, 14px); letter-spacing: 0.28em; color: #9e8c70; }
+    #pf-title small { font-size: 11px; letter-spacing: 0.18em; color: #7c6b53; }
+    #pf-chapter {
+      position: absolute; inset: 0; z-index: 4; display: none; flex-direction: column;
+      align-items: center; justify-content: center; gap: 10px; background: #050505;
+    }
+    #pf-chapter.on { display: flex; }
+    #pf-chapter span { font-size: 12px; letter-spacing: 0.4em; color: #9e8c70; }
+    #pf-chapter b {
+      font-size: clamp(20px, 3.4vw, 30px); font-weight: 800; letter-spacing: 0.14em;
+      color: #e5c17b; text-shadow: 0 0 24px rgba(229,193,123,0.45);
+    }
+

@@ -58,9 +58,19 @@
       const groundH = TUNING.groundBottom - (TUNING.walkTop - 40) + 160;   // [v59.1] 화면 아래까지 덮는다
       // [v40] 🧹 기본물 숨김 — 기본 타일맵·대로·균열·잔해를 깔지 않고 깨끗한 바닥만 남긴다
       const hideBase = !!zoneHideDefaults;
-      const townGround = (isTown && !hideBase) ? ensureTownGround() : null;
+      // [v63.5] ⚡ 마을 통 파노라마가 준비되면 지면 캔버스(ensureTownGround, 2600×~600 굽기)를
+      //   아예 만들지 않는다 — 파노라마가 화면 아래 끝까지 발라 덮는다.
+      //   길을 잃은 예외(파노라마 미준비·로드 실패)에만 옛 지면 폴백을 그대로 탄다.
+      const townPanoOn = isTown && !hideBase && state.mode !== "title" && !!townPanoImg();
+      const townGround = (isTown && !hideBase && !townPanoOn) ? ensureTownGround() : null;
       // [v62.0] 필드 파노라마 — 마을 파노라마와 절대 섞이지 않는다 (구역으로만 갈린다)
       const fieldPanoOn = (!isTown && !hideBase && state.mode !== "title");
+      // [v63.5] 이 막의 파노라마 키·준비 여부를 한 번만 재서 아래 폴백 분기와 공유한다
+      //   (fieldPanoEnt 가 처음 부를 때 그 한 장을 지연 로드한다)
+      const fieldKey = fieldPanoOn ? fieldPanoKeyFor() : null;
+      const fieldPanoReady = !!(fieldKey && fieldPanoEnt(fieldKey));
+      // 파노라마가 지면을 덮는 구역 — 단색·타일 바닥 채우기를 통째로 건너뛴다
+      const panoCoversGround = townPanoOn || fieldPanoReady;
       // 검수용 표시는 매 프레임 새로 쓴다 (마을로 돌아오면 지워진다)
       if (typeof window !== "undefined" && window.__v62) window.__v62.pano = null;
 
@@ -68,10 +78,13 @@
       //   지평선 = 지면(타일맵)이 시작하는 세계 Y. 바닥과 만나는 자리는 안개로 잇는다.
       const horizonY = townGround ? townGround.top : HORIZON_Y;   // [v59.1] 필드·마을 같은 지평선
       const vistaKey = vistaKeyForZone();
-      const vistaOn = (state.mode !== "title") && drawVistaBand(vistaKey, horizonY, sn.key);
+      // [v63.5] 🕳️ 동굴(cave·cave2)은 천장·벽·바닥이 한 장이라 뒤쪽 밤하늘 원경을 깔 이유가 없다 —
+      //   보스전 동굴에서 하늘 띠가 비치는 것을 막고 매 프레임 원경 채우기도 줄인다.
+      const cavePano = fieldPanoReady && (fieldKey === "cave" || fieldKey === "cave2");
+      const vistaOn = (state.mode !== "title") && !cavePano && drawVistaBand(vistaKey, horizonY, sn.key);
 
-      // 원경 산맥 실루엣 (지역별 겹산맥) — 원경 이미지가 아직 안 뜬 첫 프레임에만
-      if (!vistaOn) {
+      // 원경 산맥 실루엣 (지역별 겹산맥) — 원경이 없거나 파노라마가 이미 덮은 때엔 그리지 않는다
+      if (!vistaOn && !panoCoversGround) {
         ctx.fillStyle = sn.mtn;
         ctx.beginPath();
         ctx.moveTo(0, TUNING.walkTop + 60);
@@ -89,26 +102,29 @@
         if (sw > 0 && sh > 0) {
           ctx.drawImage(townGround.canvas, sx, sy, sw, sh, sx, townGround.top + sy, sw, sh);
         }
-      } else if (pat && !hideBase) {   // [v52] 숨김 구역은 필드도 기본 계절 타일을 깔지 않는다
-        // [v59.0] ⚡ 어둡기는 타일 그림에 이미 입혀 있다(tile-tint) — 화면 전체 한 겹 채우기 제거
-        ctx.fillStyle = pat;
-        ctx.fillRect(viewX, TUNING.walkTop - 40, viewW, groundH);
-      } else {
-        // [v40] 숨김 구역 — 필드는 잔디, 마을은 어두운 흙바닥만 깔린다
-        ctx.fillStyle = sn.ground[1];
-        ctx.fillRect(viewX, TUNING.walkTop - 40, viewW, groundH);
-        if (hideBase) {
-          ctx.fillStyle = isTown ? "rgba(22, 18, 16, 0.55)" : "rgba(10, 14, 24, 0.18)";
+      } else if (!panoCoversGround) {
+        if (pat && !hideBase) {   // [v52] 숨김 구역은 필드도 기본 계절 타일을 깔지 않는다
+          // [v59.0] ⚡ 어둡기는 타일 그림에 이미 입혀 있다(tile-tint) — 화면 전체 한 겹 채우기 제거
+          ctx.fillStyle = pat;
           ctx.fillRect(viewX, TUNING.walkTop - 40, viewW, groundH);
+        } else {
+          // [v40] 숨김 구역 — 필드는 잔디, 마을은 어두운 흙바닥만 깔린다
+          ctx.fillStyle = sn.ground[1];
+          ctx.fillRect(viewX, TUNING.walkTop - 40, viewW, groundH);
+          if (hideBase) {
+            ctx.fillStyle = isTown ? "rgba(22, 18, 16, 0.55)" : "rgba(10, 14, 24, 0.18)";
+            ctx.fillRect(viewX, TUNING.walkTop - 40, viewW, groundH);
+          }
         }
       }
 
       // [v53] 지평선 안개 — 원경 아래 끝과 바닥 타일을 어둡게 녹여 잇는다
       //   거점 마을 타일맵에는 이미 위쪽 둑 그라데이션이 구워져 있어 한 번 더 덮지 않는다
       // [v62.0] 필드 파노라마 위에는 지평선 안개를 깔지 않는다 — 파노라마가 이미 원경·바닥을 그린다
-      if (vistaOn && !fieldPanoOn) drawVistaHaze(horizonY, vistaKey, !townGround);   // [v55] 마을 위아래로 넓게
+      // [v63.5] 마을 통 파노라마가 준비된 때도 마찬가지 — 파노라마가 지면·지붕을 다 덮는다
+      if (vistaOn && !fieldPanoOn && !townPanoOn) drawVistaHaze(horizonY, vistaKey, !townGround);   // [v55] 마을 위아래로 넓게
       // [v60.0] 🏘️ 마을 통 파노라마 — 광장 돌길 위에 건물 한 줄을 얹는다 (필드에는 절대 그리지 않는다)
-      if (isTown && !hideBase && state.mode !== "title") drawTownPano(viewX, viewW);
+      if (townPanoOn) drawTownPano(viewX, viewW);
       // [v62.0] 🏞️ 필드 파노라마 — 이 구역 단계의 그림 한 장만 (마을 그림은 절대 안 나온다)
       if (fieldPanoOn) drawFieldPano(viewX, viewW);
 
@@ -125,16 +141,15 @@
       // [v23] 폐허 마을 전용 바닥 연출 — 그을린 자국, 갈라진 땅, 부서진 담장 자리
       if (isTown) {
         // 하늘에서 내려앉은 탁기 그늘 ([v25] 그라디언트 1회 생성 후 캐시)
-        // [v43] ⚡ 탁기 안개 — 매 프레임 화면 전체(1024×1580)에 그라디언트를 칠하던 것을
-        //   거점 마을은 지면 캔버스에 한 번 구워 두고(ensureTownGround), 지면 캔버스가 없는
-        //   경우에만 지면 범위에 옅은 단색 한 겹으로 대신한다. 육안 차이는 없다.
-        if (!townGround) {
+        // [v63.5] 파노라마가 지면을 덮은 때는 이 그늘도 얹지 않는다 (예전엔 지면 캔버스가 늘 있어서
+        //   자동으로 걸러졌다 — 지면 캔버스를 안 굽게 되었으니 여기서 같이 막아 둔다)
+        if (!townGround && !townPanoOn) {
           ctx.fillStyle = "rgba(38, 32, 36, 0.14)";
           ctx.fillRect(viewX, TUNING.walkTop - 40, viewW, groundH);
         }
 
-        // 땅바닥 그을음 얼룩 + 불탄 자리 (타일맵 위에서는 타일 그림이 이미 그을려 있어 생략)
-        if (!townGround && !hideBase) for (let i = 0; i < 26; i++) {
+        // 땅바닥 그을음 얼룩 + 불탄 자리 (타일맵·파노라마 위에서는 그림이 이미 그을려 있어 생략)
+        if (!townGround && !hideBase && !townPanoOn) for (let i = 0; i < 26; i++) {
           const bx = 120 + ((i * 523.7) % (TUNING.worldW - 240));
           const by = TUNING.walkTop + 40 + ((i * 197.3) % (TUNING.walkBottom - TUNING.walkTop - 80));
           const br = 46 + ((i * 37) % 54);
@@ -147,7 +162,7 @@
         // 갈라진 땅 금
         ctx.strokeStyle = "rgba(12, 10, 12, 0.55)";
         ctx.lineWidth = 2;
-        if (!townGround && !hideBase) for (let i = 0; i < 16; i++) {
+        if (!townGround && !hideBase && !townPanoOn) for (let i = 0; i < 16; i++) {
           const cx0 = 140 + ((i * 431.3) % (TUNING.worldW - 280));
           const cy0 = TUNING.walkTop + 70 + ((i * 151.7) % (TUNING.walkBottom - TUNING.walkTop - 140));
           ctx.beginPath();
@@ -757,8 +772,12 @@
         const fr = 96 + (i % 4) * 34;
         // [v43] ⚡ 방사형 그라디언트를 매 프레임 10번 그리던 것을 1회 구운 블롭 이미지 blit으로
         const fogBlob = townFogBlob();
+        // [v63.5] 🧹 짝 맞추기 — 예전에는 이 루프 안에서 ctx.restore() 를 10번 불러
+        //   함수의 save 하나를 9번 더 되감았다. 그 바람에 draw() 가 열어 둔 카메라 변환이
+        //   풀려 재·빛기둥·연기가 월드 좌표가 아닌 화면 좌표에 찍혔고, 캔버스 상태 스택이
+        //   비어 다음 restore 들이 헛돌았다. 블롭은 상태를 바꾸지 않으므로 save/restore 는
+        //   함수 양끝 한 쌍만 둔다.
         if (fogBlob) ctx.drawImage(fogBlob, fx - fr, fy - fr * 0.4, fr * 2, fr * 0.8);
-        ctx.restore();
       }
       // 흩날리는 검은 재
       for (let i = 0; i < 54; i++) {

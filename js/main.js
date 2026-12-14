@@ -121,7 +121,7 @@
       });
       // [v62.1] 검수 창구 — 필드 걷기 경계(walkTop(x))·필드 원근(fieldDepth)
       window.__v621 = {
-        version: "v63.4",
+        version: "v63.5",
         keys: () => Object.keys(FIELD_WALK),
         table: (k) => (FIELD_WALK[k] || []).map((p) => [p[0], p[1]]),
         topAt: (x) => fieldWalkTopAt(x),
@@ -150,7 +150,7 @@
       };
       // [v62.0] 검수 창구 — 필드 파노라마 5단계 · 새령 공격/달리기 배율 · 쓰러진 주민 20종
       window.__v62 = {
-        version: "v63.4",
+        version: "v63.5",
         worldW: TUNING.worldW, fieldW: FIELD_PANO_W, scale: FIELD_PANO_SCALE,
         srcY: FIELD_PANO_SRC_Y, bottomY: FIELD_PANO_BOTTOM_Y,
         panoKeyFor: (i) => fieldPanoKeyFor(i),
@@ -178,7 +178,7 @@
       };
       // [v62.3] 검수 창구 — 지금 구역의 걷기 경계·차단 박스를 그대로 돌려준다 (오버레이 검수용)
       window.__v623 = {
-        version: "v63.4",
+        version: "v63.5",
         key: () => (state && state.zoneType === "stage") ? fieldPanoKeyFor() : null,
         table: (k) => { const t = FIELD_WALK_JEONLA[k || fieldPanoKeyFor()] || []; return t.map((p) => [p[0], p[1]]); },
         boxes: (k) => { const b = FIELD_BLOCK_BOXES_JEONLA[k || fieldPanoKeyFor()] || []; return b.map((r) => r.slice()); },

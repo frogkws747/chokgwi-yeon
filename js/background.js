@@ -7,13 +7,13 @@
  * 원본 v63.4 단일 HTML을 기능 변경 없이 잘라 옮긴 파일이다.
  * ========================================================================= */
 
-/* --- 이 파일이 선언하는 전역 (40개) ---
+/* --- 이 파일이 선언하는 전역 (38개) ---
    DO_SEASON_MAP, SEASON_PALETTES, TILE_URIS, TILE_IMGS, TILE_PATTERNS, VISTA_URIS
    VISTA_IMGS, VISTA_H, VISTA_BLEED, VISTA_PARALLAX, VISTA_SEASON_TINT, VISTA_FADE
    VISTA_MASKED, vistaKeyForZone, vistaStrip, vistaBake, vistaMistStrip, vistaTintStrip
    drawVistaBand, drawVistaHaze, getCurrentSeason, TOWN_GROUND, townGroundPlaza, townPlazaImg
-   ensureTownGround, TOWN_PANO_SRC_H, TOWN_PANO_SCALE, TOWN_PANO_BOTTOM_Y, TOWN_PANO_TOP, TOWN_PANO_BAKED
-   townPanoImg, townPanoBake, fieldPanoKeyFor, FIELD_PANO_W, FIELD_PANO_SCALE, FIELD_PANO_SRC_Y
+   ensureTownGround, TOWN_PANO_SRC_H, TOWN_PANO_SCALE, TOWN_PANO_BOTTOM_Y, TOWN_PANO_TOP
+   townPanoImg, fieldPanoKeyFor, FIELD_PANO_W, FIELD_PANO_SCALE, FIELD_PANO_SRC_Y
    FIELD_PANO_BOTTOM_Y, fieldPanoEnt, drawFieldPano, drawTownPano
    ------------------------------------ */
     const DO_SEASON_MAP = ["spring", "summer", "summer", "winter", "spring", "autumn", "spring", "autumn", "winter", "winter"];
@@ -66,7 +66,7 @@
 
     // [v62.0] 🧹 계절 바닥 타일(봄·여름·가을·겨울)은 필드 파노라마로 대체 — 마을 첫 프레임용 town 한 장만 남긴다
     const TILE_URIS = {
-      town: "assets/bg/tile_town.jpg?v=63.4"
+      town: "assets/bg/tile_town.jpg?v=63.5"
     };
     const TILE_IMGS = {};
     const TILE_PATTERNS = {};
@@ -108,7 +108,7 @@
     // [v60.0] 🌕 마을 원경 — 사용자가 보낸 보름달 밤하늘(2048×704). 마을에서만 이 장을 쓴다
     // [v61.0] 🌕 보름달 밤하늘 — 124836(2048×704)을 위 400px 만 남겨 1:1(2048px)로 깐다.
     //   달이 110px 로 크게 뜨고, 타일 폭이 2048 이라 한 화면에 달이 두 개 보이지 않는다.
-    VISTA_URIS.town = "assets/bg/vista_town.webp?v=63.4";
+    VISTA_URIS.town = "assets/bg/vista_town.webp?v=63.5";
     const VISTA_IMGS = {};
     const VISTA_H = 320;          // 벽타일 높이(canvas px)
     const VISTA_BLEED = 24;       // [v55] 지면과 겹쳐 끝을 안개에 묻는다 (14 → 24)
@@ -347,7 +347,16 @@
     let townGroundPlaza = false;      // [v57] 이 지면을 광장 그림으로 깔았는지
     function townPlazaImg() {
       const p = (typeof IMG_CACHE !== "undefined") ? IMG_CACHE.plaza : null;
-      return (p && p.ready && p.img) ? p.img : null;
+      if (p && p.ready && p.img) return p.img;
+      // [v63.5] ⚡ 광장 그림은 이제 '마을 통 파노라마가 못 떴을 때의 폴백' 전용이다.
+      //   부팅 프리로드를 빼두어 정상 경로에서는 150KB·디코드 11.4MB 를 아예 쓰지 않고,
+      //   파노라마 로드가 실제로 실패했을 때만 이 자리에서 늦게 받는다.
+      const pano = (typeof IMG_CACHE !== "undefined") ? IMG_CACHE.pano : null;
+      if (pano && pano.error && typeof ensureTownPlaza === "function") {
+        const e = ensureTownPlaza();
+        return (e && e.ready && e.img) ? e.img : null;
+      }
+      return null;
     }
     function ensureTownGround() {
       // [v57] 광장 그림이 뒤늦게 디코딩되면 옛 타일 지면을 버리고 한 번만 다시 굽는다
@@ -562,27 +571,13 @@
     const TOWN_PANO_SCALE = TOWN_W / 2048;  // 1.2695배 (마을 폭 2600)
     const TOWN_PANO_BOTTOM_Y = 584;          // 파노라마 바닥 끝이 놓이는 세계 Y (화면 576)
     const TOWN_PANO_TOP = TOWN_PANO_BOTTOM_Y - TOWN_PANO_SRC_H * TOWN_PANO_SCALE;
-    let TOWN_PANO_BAKED = null;
     function townPanoImg() {
       const p = IMG_CACHE.pano;
       return (p && p.ready && p.img) ? p.img : null;
     }
-    function townPanoBake(img) {
-      if (TOWN_PANO_BAKED && TOWN_PANO_BAKED.__src === img) return TOWN_PANO_BAKED;
-      const w = img.width || img.naturalWidth, h = img.height || img.naturalHeight;
-      if (!w || !h) return null;
-      const c = document.createElement("canvas");
-      c.width = w; c.height = h;
-      c.__key = "townPanoBake";
-      c.__src = img;
-      const g = c.getContext("2d");
-      if (!g) return null;
-      g.imageSmoothingEnabled = true;
-      g.drawImage(img, 0, 0);
-      // [v61.0] 아래 끝 페이드 없음 — 파노라마 바닥(젖은 돌길)이 화면 끝까지 그대로 이어진다
-      TOWN_PANO_BAKED = c;
-      return c;
-    }
+    // [v63.5] 🧹 굽기 사본 제거 — preloadSpriteSet 이 이미 그림을 캔버스 한 장으로 디코드해 두므로
+    //   (IMG_CACHE.pano.img) 같은 크기의 캔버스를 한 번 더 만들어 복사할 이유가 없다.
+    //   마을 파노라마는 잘라 그리기만 하므로 원본 사본 캔버스를 그대로 쓴다 (디코드 5.34MB 한 번).
     // [v62.0] 🏞️ 필드 파노라마 — 구역(10막 구조)에 맞춰 5단계 중 한 장만 깐다.
     //   마을 외곽(0·3·6막) → 산 초입(1·4·7막) → 산 중간(2·5·8막) → 산 정상(9막 아님)
     //   · 각 마을은 필드 3~4개를 거느린다: 1마을 0~2 · 2마을 3~5 · 3마을 6~9
@@ -607,7 +602,8 @@
     const FIELD_PANO_BOTTOM_Y = 584;        // 파노라마 바닥 끝이 놓이는 세계 Y (화면 576)
     function fieldPanoEnt(key) {
       const k = key || fieldPanoKeyFor();
-      const ent = IMG_CACHE[k];
+      // [v63.5] ⚡ 지연 로드 — 그 막에 처음 들어설 때 그 한 장만 받는다 (부팅 6장 일괄 → 0장)
+      const ent = IMG_CACHE[k] || ensureFieldPano(k);
       return (ent && ent.ready && ent.img && ent.img.width) ? ent : null;
     }
     // 마을 파노라마와 달리 캔버스 사본을 만들지 않는다 — 그림 5장을 통째로 굽으면 메모리가 20MB 늘어난다.
@@ -629,17 +625,22 @@
         Math.round(sx * sc), top, Math.round(sw * sc), dh);
       // [v63.1] 🌑 카메라가 파노라마 위 끝보다 올라가면(1막 계단 꼭대기) 위쪽 빈 자리를
       //   밤 어둠 그라디언트로 덮는다 — 하늘이 뚝 끊겨 보이지 않게. 올라간 만큼만 칠한다.
+      // [v63.5] 🧹 덮는 사각형을 화면 폭 전체로 — 예전에는 x=0(세계 좌표)에서 시작해
+      //   카메라가 오른쪽으로 스크롤한 만큼 화면 오른쪽이 덮이지 않고 비었다.
+      //   그라디언트도 카메라 Y 가 움직이면 다시 굽는다(높이만 보고 캐시하면 어둠 위치가 어긋난다).
       const gapPx = Math.round(top - state.cameraY);
       if (gapPx > 0) {
-        if (!drawFieldPano.__gap || drawFieldPano.__gapH !== gapPx) {
-          const gg = ctx.createLinearGradient(0, state.cameraY, 0, state.cameraY + gapPx);
+        const camX = Math.round(state.cameraX), camY = Math.round(state.cameraY);
+        if (!drawFieldPano.__gap || drawFieldPano.__gapH !== gapPx || drawFieldPano.__gapY !== camY) {
+          const gg = ctx.createLinearGradient(0, camY, 0, camY + gapPx);
           gg.addColorStop(0, "rgba(7,8,13,0.97)");
           gg.addColorStop(1, "rgba(7,8,13,0.0)");
           drawFieldPano.__gap = gg;
           drawFieldPano.__gapH = gapPx;
+          drawFieldPano.__gapY = camY;
         }
         ctx.fillStyle = drawFieldPano.__gap;
-        ctx.fillRect(0, state.cameraY, canvas.width, gapPx);
+        ctx.fillRect(camX - 2, camY, canvas.width + 4, gapPx);
       }
       if (typeof window !== "undefined") {
         window.__v62 = window.__v62 || {};
@@ -655,19 +656,18 @@
     function drawTownPano(viewX, viewW) {
       const img = townPanoImg();
       if (!img) return false;
-      const baked = townPanoBake(img) || img;
       const sc = TOWN_PANO_SCALE;
-      const dh = Math.round(baked.height * sc);
+      const dh = Math.round(img.height * sc);
       const top = Math.round(TOWN_PANO_TOP);
       const sx = Math.max(0, Math.floor(viewX / sc));
-      const sw = Math.min(baked.width - sx, Math.ceil(viewW / sc) + 2);
+      const sw = Math.min(img.width - sx, Math.ceil(viewW / sc) + 2);
       if (sw <= 0) return false;
       ctx.imageSmoothingEnabled = true;
       if ("imageSmoothingQuality" in ctx) ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(baked, sx, 0, sw, baked.height, Math.round(sx * sc), top, Math.round(sw * sc), dh);
+      ctx.drawImage(img, sx, 0, sw, img.height, Math.round(sx * sc), top, Math.round(sw * sc), dh);
       if (typeof window !== "undefined") {
         window.__v60 = window.__v60 || {};
-        window.__v60.pano = { drawn: true, top: top, h: dh, w: Math.round(baked.width * sc), scale: sc };
+        window.__v60.pano = { drawn: true, top: top, h: dh, w: Math.round(img.width * sc), scale: sc };
       }
       return true;
     }

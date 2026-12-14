@@ -36,7 +36,7 @@
     //   · 세계(캔버스) 표시는 40px 썸네일 아틀라스를 1회 구워 blit, 확대 샘플링 0회
     //   · DOM 썸네일은 background-position만 바꾼다(데이터 URI 재사용, 재디코딩 없음)
     // =========================================================================
-    const PORTRAIT_ATLAS_URI = "assets/portraits/portrait_atlas.webp?v=63.4";
+    const PORTRAIT_ATLAS_URI = "assets/portraits/portrait_atlas.webp?v=63.5";
     const PORTRAIT_CELL = 128;
     const PORTRAIT_COLS = 8;
     const PORTRAIT_ROWS = 8;

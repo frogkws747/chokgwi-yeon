@@ -2,7 +2,27 @@
 
 > 이 문서는 피클·제미나이·챗GPT 등 **여러 AI와 사람이 같은 저장소를 함께 고칠 때 지키는 공용 규칙**이다.
 > 코드를 고치기 전에 이 문서를 끝까지 읽고, 고친 뒤에는 아래 「검수 체크리스트」를 그대로 밟는다.
-> 기준 판: **`[v63.4]`**(2026-12-14 단일 HTML)를 기능 변경 없이 파일만 나눈 상태.
+> 기준 판: **`[v63.5]`**(2026-12-15). v63.4 무빌드 분리 구조 위에 **1차 메모리·오버드로우 정리**만 얹은 판이다
+> (기능·조작·저장 형식 변화 없음). 바뀐 것은 아래 「v63.5 변경 요약」 참고.
+
+---
+
+## 0-1. v63.5 변경 요약 (2026-12-15)
+
+첫 번째 안전 정리 — 그림을 미리 다 받아 두던 것을 '그 구역에 들어설 때'로 미루고, 파노라마가 이미 덮는
+지면·원경 채우기를 건너뛴 판. 게임 규칙·좌표·저장은 손대지 않았다.
+
+| 항목 | v63.4 | v63.5 |
+|---|---|---|
+| 마을 광장 그림(`plaza.webp`) | 부팅 프리로드 | **지연** — 마을 파노라마가 못 뜰 때(로드 실패)만 받는다 |
+| 필드 파노라마 6장 | 부팅 프리로드(1.37MB) | **지연** — `ensureFieldPano(key)` 로 그 막에 들어설 때 한 장 |
+| 마을 지면 캔버스(`ensureTownGround`) | 구역마다 굽기 | 파노라마 준비 시 **생략**(폴백만 유지) |
+| 지평선 안개(`drawVistaHaze`) | 마을에서도 그림 | 마을 파노라마가 덮으면 **생략** |
+| 필드 단색 바닥·원경 산맥 실루엣 | 항상 그림 | 파노라마가 덮으면 **생략** |
+| 동굴(`cave`·`cave2`) 밤하늘 원경 | 그림 | **생략** (천장·벽·바닥 한 장이라 불필요) |
+| `townPanoBake()` 캔버스 사본 | 2048×683 한 장 더 굽기 | **제거** — `IMG_CACHE.pano.img` 직접 사용 |
+| `drawFieldPano` 위쪽 어둠 채우기 | x=0(세계좌표) 고정 | **화면 폭 전체**(`cameraX` 기준) + 카메라Y 변화 반영 |
+| `drawTownAsh()` save/restore | 루프 안에서 `restore()` 10번(짝 안 맞음) | **한 쌍**으로 정리 — 카메라 변환이 풀리지 않는다 |
 
 ---
 
@@ -10,14 +30,14 @@
 
 이 저장소는 **ES 모듈이 아니다.**  빌드 도구도 없다.
 
-- `index.html` 이 `<script src="js/….js?v=63.4"></script>` 를 **위에서 아래 순서대로** 불러온다.
+- `index.html` 이 `<script src="js/….js?v=63.5"></script>` 를 **위에서 아래 순서대로** 불러온다.
 - 각 파일은 **클래식 스크립트**(classic script)이므로, 파일 안에서 `function`·`const`·`let`·`var` 로 선언한 것은
   **전부 전역 스코프(전역 렉시컬 환경 + window)** 를 공유한다. 다른 js 파일에서 그대로 이름만 쓰면 된다.
 - 따라서 **`import` / `export` / `type="module"` 을 절대 쓰지 않는다.**  쓰는 순간 전역 공유가 깨져 게임이 죽는다.
 - `export`·`import`·`require`·번들러(webpack·vite·esbuild)·트랜스파일러·프레임워크(React·Vue·PixiJS 등) **도입 금지**.
   기술 스택은 **순수 HTML5 Canvas 2D + Vanilla JS** 로 고정한다.
 - 새 파일을 추가할 때는 ① `js/` 에 파일을 만들고 ② `index.html` 의 스크립트 목록에서 **의존 순서에 맞는 자리**에
-  `<script src="js/새파일.js?v=63.4"></script>` 를 넣는다. ③ 그 파일의 전역 이름이 다른 파일과 겹치면 안 된다.
+  `<script src="js/새파일.js?v=63.5"></script>` 를 넣는다. ③ 그 파일의 전역 이름이 다른 파일과 겹치면 안 된다.
 - **파일 간 함수 호이스팅은 없다.** 원본 단일 HTML에서는 뒤에 정의된 함수를 앞에서 불러도 됐지만,
   파일이 나뉜 지금은 **로드 시점에 즉시 실행되는 코드**가 뒤 파일의 함수를 부르면 `ReferenceError` 가 난다.
   (그래서 아래 3곳은 원본과 호출 위치를 옮겨 두었다 — `js/assets.js` 의 `preloadSpriteSet`,
@@ -36,7 +56,7 @@ chokgwi-yeon/
 └─ SPEC.md             이 문서
 ```
 
-- 에셋 경로는 **모두 `assets/…` 상대경로**이며, 뒤에 캐시 무효화용 `?v=63.4` 가 붙는다.
+- 에셋 경로는 **모두 `assets/…` 상대경로**이며, 뒤에 캐시 무효화용 `?v=63.5` 가 붙는다.
 - `css/style.css` 안의 `url()` 은 CSS 파일 위치 기준이므로 **`../assets/…`** 로 적는다.
 - 파일 이름은 **소문자·스네이크_case**로 통일한다. 대소문자를 틀리면 GitHub Pages(Linux)에서 404 가 난다
   — 윈도우에서는 열리던 파일이 배포 후 깨지는 가장 흔한 원인이다.
@@ -47,34 +67,34 @@ chokgwi-yeon/
 
 | # | 파일 | 역할 | 줄 수 | 전역 수 |
 |---:|---|---|---:|---:|
-| 1 | `js/audio.js` | 효과음·BGM 엔진 (합성음 + 내장 mp3, 구역별 BGM 크로스페이드) | 430 | 12 |
-| 2 | `js/data.js` | 기초 데이터 (조선 10도·마을 이름·스킬 DB·퀘스트·도감 원본) | 550 | 23 |
-| 3 | `js/config.js` | 세계 좌표·걷기 경계·진입 불가 박스·캐릭터 배율 상수 | 379 | 37 |
-| 4 | `js/core.js` | 캔버스/2D 문맥·전역 상태(state·player)·전투 속도 상수 | 261 | 57 |
-| 5 | `js/dialogue.js` | 대화창 큐·초상화 아틀라스(62종)·말풍선 배지 | 119 | 23 |
-| 6 | `js/npc.js` | NPC 초상화 배정·마을 주민·필드 주민·구출·필드 이벤트·그림자 전령 | 1295 | 90 |
-| 7 | `js/gear.js` | 장비 인벤토리·등급·강화·판매·장비 토스트 | 567 | 54 |
-| 8 | `js/save.js` | 저장/이어하기/새 게임 (localStorage hanyang-combo.save.v38) | 217 | 18 |
-| 9 | `js/hud.js` | 최상단 듀얼 HUD(강찬·새령)·미니맵·퀘스트 칸·터치 스크롤 가드 | 617 | 50 |
-| 10 | `js/world.js` | 스탯 계산·도/막 진행·구역(enterZone) 생성 | 562 | 20 |
-| 11 | `js/enemies.js` | 요괴 정의(산적·귀신·구미호·도깨비)·스폰·드롭 | 269 | 26 |
-| 12 | `js/skills.js` | 무공 발동·스킬 연출·콤보 슬롯·커맨드 무공 이기어검 | 1190 | 62 |
-| 13 | `js/ui.js` | 무공창·마을 상점·조선 10도 지도·메뉴 패널 | 401 | 13 |
-| 14 | `js/player.js` | 커맨드 무공 판정·키/터치 입력·이동·교대·기본 콤보·차지 | 899 | 69 |
-| 15 | `js/combat.js` | 타격 판정·피격·적 원거리 공격·적 특수기 | 390 | 8 |
-| 16 | `js/update.js` | 게임 상태 갱신 1스텝(update) — 적 AI·충돌·이벤트 진행 | 875 | 2 |
-| 17 | `js/background.js` | 계절 팔레트·바닥 타일·원경(파노라마)·지면·마을/필드 파노라마 | 656 | 40 |
-| 18 | `js/props.js` | 배경 구조물·포탈·폐가·소품·연기(ash)·월드 배경 조립 | 775 | 10 |
-| 19 | `js/render-world.js` | 봉인 호랑이·토템·NPC/주민/드롭 그리기·캐릭터 실루엣 | 530 | 17 |
-| 20 | `js/assets.js` | 에셋 레지스트리(스프라이트·배경·아틀라스)·프리로드(preloadSpriteSet)·광원 | 1052 | 32 |
-| 21 | `js/animation.js` | 모션 키·스킬 연출 정의(SKILL_MOTION/FX)·부드러운 애니 선택 | 201 | 12 |
-| 22 | `js/sprites.js` | 고화질(Lanczos) 프레임 굽기·캐릭터 시트 캐시·프레임 그리기 | 562 | 32 |
-| 23 | `js/render-player.js` | 원근(depth)·회피 잔상·플레이어 그리기 | 239 | 16 |
-| 24 | `js/render-enemy.js` | 적 스프라이트 그리기·적 탄막·검기/베기 이펙트 | 422 | 18 |
-| 25 | `js/draw.js` | 한 프레임 렌더 순서(draw) — 배경→구조물→캐릭터→HUD | 397 | 1 |
-| 26 | `js/prologue.js` | 프롤로그 컷신(5장면)·타이틀 화면·이어하기·부팅(bootLoad) | 501 | 46 |
-| 27 | `js/editor.js` | DEV 맵 에디터 (상태·조이스틱 + 팔레트·배치·내보내기) — 아래 NOTE 참조 | 1140 | 95 |
-| 28 | `js/main.js` | 게임 루프·커스텀맵 로드·에디터 배선·첫 프레임 시작 | 447 | 1 |
+| 1 | `js/audio.js` | 효과음·BGM 엔진 (합성음 + 내장 mp3, 구역별 BGM 크로스페이드) | 443 | 12 |
+| 2 | `js/data.js` | 기초 데이터 (조선 10도·마을 이름·스킬 DB·퀘스트·도감 원본) | 565 | 23 |
+| 3 | `js/config.js` | 세계 좌표·걷기 경계·진입 불가 박스·캐릭터 배율 상수 | 397 | 37 |
+| 4 | `js/core.js` | 캔버스/2D 문맥·전역 상태(state·player)·전투 속도 상수 | 282 | 57 |
+| 5 | `js/dialogue.js` | 대화창 큐·초상화 아틀라스(62종)·말풍선 배지 | 134 | 23 |
+| 6 | `js/npc.js` | NPC 초상화 배정·마을 주민·필드 주민·구출·필드 이벤트·그림자 전령 | 1321 | 90 |
+| 7 | `js/gear.js` | 장비 인벤토리·등급·강화·판매·장비 토스트 | 587 | 54 |
+| 8 | `js/save.js` | 저장/이어하기/새 게임 (localStorage hanyang-combo.save.v38) | 231 | 18 |
+| 9 | `js/hud.js` | 최상단 듀얼 HUD(강찬·새령)·미니맵·퀘스트 칸·터치 스크롤 가드 | 637 | 50 |
+| 10 | `js/world.js` | 스탯 계산·도/막 진행·구역(enterZone) 생성 | 577 | 20 |
+| 11 | `js/enemies.js` | 요괴 정의(산적·귀신·구미호·도깨비)·스폰·드롭 | 285 | 26 |
+| 12 | `js/skills.js` | 무공 발동·스킬 연출·콤보 슬롯·커맨드 무공 이기어검 | 1212 | 62 |
+| 13 | `js/ui.js` | 무공창·마을 상점·조선 10도 지도·메뉴 패널 | 415 | 13 |
+| 14 | `js/player.js` | 커맨드 무공 판정·키/터치 입력·이동·교대·기본 콤보·차지 | 922 | 69 |
+| 15 | `js/combat.js` | 타격 판정·피격·적 원거리 공격·적 특수기 | 403 | 8 |
+| 16 | `js/update.js` | 게임 상태 갱신 1스텝(update) — 적 AI·충돌·이벤트 진행 | 887 | 2 |
+| 17 | `js/background.js` | 계절 팔레트·바닥 타일·원경(파노라마)·지면·마을/필드 파노라마 | 674 | 38 |
+| 18 | `js/props.js` | 배경 구조물·포탈·폐가·소품·연기(ash)·월드 배경 조립 | 807 | 10 |
+| 19 | `js/render-world.js` | 봉인 호랑이·토템·NPC/주민/드롭 그리기·캐릭터 실루엣 | 544 | 17 |
+| 20 | `js/assets.js` | 에셋 레지스트리(스프라이트·배경·아틀라스)·프리로드(preloadSpriteSet)·지연 로드·광원 | 1088 | 34 |
+| 21 | `js/animation.js` | 모션 키·스킬 연출 정의(SKILL_MOTION/FX)·부드러운 애니 선택 | 214 | 12 |
+| 22 | `js/sprites.js` | 고화질(Lanczos) 프레임 굽기·캐릭터 시트 캐시·프레임 그리기 | 579 | 32 |
+| 23 | `js/render-player.js` | 원근(depth)·회피 잔상·플레이어 그리기 | 253 | 16 |
+| 24 | `js/render-enemy.js` | 적 스프라이트 그리기·적 탄막·검기/베기 이펙트 | 436 | 18 |
+| 25 | `js/draw.js` | 한 프레임 렌더 순서(draw) — 배경→구조물→캐릭터→HUD | 409 | 1 |
+| 26 | `js/prologue.js` | 프롤로그 컷신(5장면)·타이틀 화면·이어하기·부팅(bootLoad) | 520 | 46 |
+| 27 | `js/editor.js` | DEV 맵 에디터 (상태·조이스틱 + 팔레트·배치·내보내기) — 아래 NOTE 참조 | 1172 | 95 |
+| 28 | `js/main.js` | 게임 루프·커스텀맵 로드·에디터 배선·첫 프레임 시작 | 461 | 1 |
 
 ### 왜 이 순서인가 (의존 요약)
 
@@ -159,7 +179,7 @@ chokgwi-yeon/
 
 ### `js/background.js` — 계절 팔레트·바닥 타일·원경(파노라마)·지면·마을/필드 파노라마
 
-전역 40개: `DO_SEASON_MAP`, `SEASON_PALETTES`, `TILE_URIS`, `TILE_IMGS`, `TILE_PATTERNS`, `VISTA_URIS`, `VISTA_IMGS`, `VISTA_H`, `VISTA_BLEED`, `VISTA_PARALLAX`, `VISTA_SEASON_TINT`, `VISTA_FADE`, `VISTA_MASKED`, `vistaKeyForZone`, `vistaStrip`, `vistaBake`, `vistaMistStrip`, `vistaTintStrip`, `drawVistaBand`, `drawVistaHaze`, `getCurrentSeason`, `TOWN_GROUND`, `townGroundPlaza`, `townPlazaImg`, `ensureTownGround`, `TOWN_PANO_SRC_H`, `TOWN_PANO_SCALE`, `TOWN_PANO_BOTTOM_Y`, `TOWN_PANO_TOP`, `TOWN_PANO_BAKED`, `townPanoImg`, `townPanoBake`, `fieldPanoKeyFor`, `FIELD_PANO_W`, `FIELD_PANO_SCALE`, `FIELD_PANO_SRC_Y`, `FIELD_PANO_BOTTOM_Y`, `fieldPanoEnt`, `drawFieldPano`, `drawTownPano`
+전역 38개: `DO_SEASON_MAP`, `SEASON_PALETTES`, `TILE_URIS`, `TILE_IMGS`, `TILE_PATTERNS`, `VISTA_URIS`, `VISTA_IMGS`, `VISTA_H`, `VISTA_BLEED`, `VISTA_PARALLAX`, `VISTA_SEASON_TINT`, `VISTA_FADE`, `VISTA_MASKED`, `vistaKeyForZone`, `vistaStrip`, `vistaBake`, `vistaMistStrip`, `vistaTintStrip`, `drawVistaBand`, `drawVistaHaze`, `getCurrentSeason`, `TOWN_GROUND`, `townGroundPlaza`, `townPlazaImg`, `ensureTownGround`, `TOWN_PANO_SRC_H`, `TOWN_PANO_SCALE`, `TOWN_PANO_BOTTOM_Y`, `TOWN_PANO_TOP`, `townPanoImg`, `fieldPanoKeyFor`, `FIELD_PANO_W`, `FIELD_PANO_SCALE`, `FIELD_PANO_SRC_Y`, `FIELD_PANO_BOTTOM_Y`, `fieldPanoEnt`, `drawFieldPano`, `drawTownPano`
 
 ### `js/props.js` — 배경 구조물·포탈·폐가·소품·연기(ash)·월드 배경 조립
 
@@ -169,9 +189,9 @@ chokgwi-yeon/
 
 전역 17개: `TIGER_APPEAR`, `TIGER_GATHER`, `TIGER_INFUSE`, `drawSealTiger`, `TOTEM_BY_DO`, `sealTotemIndex`, `drawSealNode`, `FOLK_H_DEFAULT`, `FOLK_BY_ROLE`, `folkKeyForNpc`, `folkHeight`, `drawFolkNpc`, `drawVillagerNpc`, `npcDrawsOnTop`, `drawNpc`, `drawDrops`, `drawCharacterSilhouette`
 
-### `js/assets.js` — 에셋 레지스트리(스프라이트·배경·아틀라스)·프리로드(preloadSpriteSet)·광원
+### `js/assets.js` — 에셋 레지스트리(스프라이트·배경·아틀라스)·프리로드(preloadSpriteSet)·지연 로드·광원
 
-전역 32개: `EMBEDDED_SPRITES`, `SHEET_FRAMES_PER_ROW`, `spriteCache`, `BUILDING_SPRITES`, `EFFECT_SPRITES`, `BUILDING_CACHE`, `EFFECT_CACHE`, `preloadSpriteSet`, `HANOK_SPRITES`, `HANOK_CACHE`, `spriteWarmDone`, `warmupEnemyTextures`, `TILE_ATLAS`, `TOTEM_SPRITES`, `TOWN_PLAZA`, `TOWN_PANO`, `FIELD_PANO`, `UI_INK`, `IMG_CACHE`, `V39_ATLAS_W`, `V39_ATLAS`, `V39_META`, `V58_ATLAS_W`, `V58_ATLAS`, `V58_META`, `V58_LIGHT_COLORS`, `V58_LIGHT_STAMPS`, `v58LightStamp`, `v58LightPhase`, `v58BlitLight`, `drawV58Lights`, `drawV58LightMarkers`
+전역 34개: `EMBEDDED_SPRITES`, `SHEET_FRAMES_PER_ROW`, `spriteCache`, `BUILDING_SPRITES`, `EFFECT_SPRITES`, `BUILDING_CACHE`, `EFFECT_CACHE`, `preloadSpriteSet`, `HANOK_SPRITES`, `HANOK_CACHE`, `spriteWarmDone`, `warmupEnemyTextures`, `TILE_ATLAS`, `TOTEM_SPRITES`, `TOWN_PLAZA`, `TOWN_PANO`, `FIELD_PANO`, `UI_INK`, `IMG_CACHE`, `ensureFieldPano`, `ensureTownPlaza`, `V39_ATLAS_W`, `V39_ATLAS`, `V39_META`, `V58_ATLAS_W`, `V58_ATLAS`, `V58_META`, `V58_LIGHT_COLORS`, `V58_LIGHT_STAMPS`, `v58LightStamp`, `v58LightPhase`, `v58BlitLight`, `drawV58Lights`, `drawV58LightMarkers`
 
 ### `js/animation.js` — 모션 키·스킬 연출 정의(SKILL_MOTION/FX)·부드러운 애니 선택
 
@@ -242,10 +262,20 @@ chokgwi-yeon/
 ## 6. 에셋
 
 - 그림·소리는 전부 `assets/` 아래 실제 파일이다. base64 `data:` URI 를 코드에 다시 넣지 않는다.
-- 코드에서는 `src: "assets/….webp?v=63.4"` 처럼 **상대경로 + 버전 쿼리**로 읽는다.
+- 코드에서는 `src: "assets/….webp?v=63.5"` 처럼 **상대경로 + 버전 쿼리**로 읽는다.
   (`js/assets.js` 의 `preloadSpriteSet`, `IMG_CACHE`, `px:1.4` 팩 아틀라스·Lanczos 굽기 경로는 원본 그대로다.)
 - **그림·소리를 교체하면 파일 이름은 그대로 두고 `?v=` 숫자(= `index.html` 의 스크립트 버전)만 올린다.**
   폰 브라우저가 옛 파일을 캐시로 들고 있으면 “왜 수정이 안 보이지?”가 되기 때문이다.
+- **[v63.5] 큰 배경 그림은 부팅 프리로드에 넣지 않는다.** 무거운 그림을 한꺼번에 받으면 첫 화면이 늦고
+  디코드 메모리가 그대로 남는다. 아래 둘은 `js/assets.js` 의 지연 로더로 **그 구역에 들어설 때 한 장만** 받는다.
+  - `ensureFieldPano(key)` — 필드 파노라마 6장(`out`·`ent`·`mid`·`top`·`cave`·`cave2`). `fieldPanoEnt()` 가 부르고,
+    같은 키는 두 번 요청하지 않는다(이미 `IMG_CACHE[key]` 가 있으면 그대로 돌려준다).
+  - `ensureTownPlaza()` — 마을 광장 그림. **마을 통 파노라마가 로드 실패했을 때의 폴백 전용**이라
+    정상 경로에서는 요청조차 하지 않는다(`townPlazaImg()` 가 `IMG_CACHE.pano.error` 를 보고 부른다).
+  - 새 배경을 프리로드에서 빼려면: ① `preloadSpriteSet(...)` 줄을 지우고 ② 위 같은 지연 로더를 만들어
+    ③ 그림을 쓰는 함수가 그 로더를 거치게 한다. `IMG_CACHE` 키는 그대로 쓴다.
+  - 대가: 그 구역에 **처음** 들어설 때 그림이 뜨기까지 짧게(로컬 수십 ms, 모바일 수백 ms)
+    폴백(원경·바닥)이 보인다. 두 번째부터는 브라우저 캐시라 바로 뜨다.
 - 프롤로그 컷신: `assets/cutscene/scene1~5.webp` + 나레이션 `assets/audio/cutscene/scene1~5.mp3` + `cutscene_bgm.mp3`.
 
 | 폴더 | 파일 수 | 내용 |

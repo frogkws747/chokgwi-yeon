@@ -62,7 +62,7 @@
     //   Web Audio 로 메모리에 한 번 디코딩해 두고(지연 0·동시 다발 재생),
     //   AudioContext 가 없는 화면(iPhone 미니앱 등)은 <audio> 엘리먼트 풀로 자동 대체.
     // =========================================================================
-    const SFX_DATA = {"slash_metal":"assets/audio/sfx/sfx_slash_metal.mp3?v=63.8.1","slash_impact":"assets/audio/sfx/sfx_slash_impact.mp3?v=63.8.1","sword_small":"assets/audio/sfx/sfx_sword_small.mp3?v=63.8.1","whoosh":"assets/audio/sfx/sfx_whoosh.mp3?v=63.8.1","sword_impact":"assets/audio/sfx/sfx_sword_impact.mp3?v=63.8.1","heavy":"assets/audio/sfx/sfx_heavy.mp3?v=63.8.1","tiger_roar":"assets/audio/sfx/sfx_tiger_roar.mp3?v=63.8.1","wind":"assets/audio/sfx/sfx_wind.mp3?v=63.8.1","flame":"assets/audio/sfx/sfx_flame.mp3?v=63.8.1","thunder":"assets/audio/sfx/sfx_thunder.mp3?v=63.8.1","ice":"assets/audio/sfx/sfx_ice.mp3?v=63.8.1","ghost_death":"assets/audio/sfx/sfx_ghost_death.mp3?v=63.8.1","demon_death":"assets/audio/sfx/sfx_demon_death.mp3?v=63.8.1","dragon_roar":"assets/audio/sfx/sfx_dragon_roar.mp3?v=63.8.1","hurt_kangchan":"assets/audio/sfx/sfx_hurt_kangchan.mp3?v=63.8.1","hurt_saeryeong":"assets/audio/sfx/sfx_hurt_saeryeong.mp3?v=63.8.1"};
+    const SFX_DATA = {"slash_metal":"assets/audio/sfx/sfx_slash_metal.mp3?v=63.9","slash_impact":"assets/audio/sfx/sfx_slash_impact.mp3?v=63.9","sword_small":"assets/audio/sfx/sfx_sword_small.mp3?v=63.9","whoosh":"assets/audio/sfx/sfx_whoosh.mp3?v=63.9","sword_impact":"assets/audio/sfx/sfx_sword_impact.mp3?v=63.9","heavy":"assets/audio/sfx/sfx_heavy.mp3?v=63.9","tiger_roar":"assets/audio/sfx/sfx_tiger_roar.mp3?v=63.9","wind":"assets/audio/sfx/sfx_wind.mp3?v=63.9","flame":"assets/audio/sfx/sfx_flame.mp3?v=63.9","thunder":"assets/audio/sfx/sfx_thunder.mp3?v=63.9","ice":"assets/audio/sfx/sfx_ice.mp3?v=63.9","ghost_death":"assets/audio/sfx/sfx_ghost_death.mp3?v=63.9","demon_death":"assets/audio/sfx/sfx_demon_death.mp3?v=63.9","dragon_roar":"assets/audio/sfx/sfx_dragon_roar.mp3?v=63.9","hurt_kangchan":"assets/audio/sfx/sfx_hurt_kangchan.mp3?v=63.9","hurt_saeryeong":"assets/audio/sfx/sfx_hurt_saeryeong.mp3?v=63.9"};
     // 소리마다 세기 — 포효·용은 크게, 피격·가벼운 검격은 조금 낮게
     const SFX_VOL = {
       slash_metal: 0.62, slash_impact: 0.72, sword_small: 0.58, whoosh: 0.55,
@@ -179,11 +179,11 @@
     const BGM_FADE = 0.9;          // 곡이 바뀔 때 겹쳐 넘기는 시간(초)
     const BGM_TRACKS = {
       town: { vol: 0.22, label: "도성의 새벽", dur: 62.0,
-        src: "assets/audio/bgm/bgm_town.mp3?v=63.8.1" },
+        src: "assets/audio/bgm/bgm_town.mp3?v=63.9" },
       field: { vol: 0.3, label: "얼어붙은 고갯길", dur: 68.0,
-        src: "assets/audio/bgm/bgm_field.mp3?v=63.8.1" },
+        src: "assets/audio/bgm/bgm_field.mp3?v=63.9" },
       mountain: { vol: 0.33, label: "황혼의 철문", dur: 66.0,
-        src: "assets/audio/bgm/bgm_mountain.mp3?v=63.8.1" }
+        src: "assets/audio/bgm/bgm_mountain.mp3?v=63.9" }
     };
     const BGM = {
       key: null, want: null, ctx: null, master: null,

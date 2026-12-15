@@ -697,6 +697,30 @@
           label: (document.getElementById("fullscreen-toggle") || {}).textContent || "" }),
         toggle: () => v6381ToggleFullscreen()
       };
+      // [v63.9] 하네스/검수용 — 이동 감속 · 공격 타이밍 대비 · 적중 히트스톱
+      window.__v639 = {
+        version: "v63.9",
+        stopMs: { light: HITSTOP_LIGHT * 1000, heavy: HITSTOP_HEAVY * 1000, max: HITSTOP_MAX * 1000, guard: HITSTOP_GUARD * 1000 },
+        moveStop: { timeSec: MOVE_STOP_TIME, snap: MOVE_STOP_SNAP },
+        velocity: () => ({ vx: +(player.moveVx || 0).toFixed(2), vy: +(player.moveVy || 0).toFixed(2),
+                           speed: +Math.hypot(player.moveVx || 0, player.moveVy || 0).toFixed(2),
+                           rate: +(player.moveStopRate || 0).toFixed(1) }),
+        hitstop: () => ({ player: +(player.hitstop || 0).toFixed(4), screen: +(state.hitstop || 0).toFixed(4),
+                          enemyMax: +enemies.reduce((m, e) => Math.max(m, e.hitstop || 0), 0).toFixed(4) }),
+        // 공격 프레임 진행 곡선 — 공격 진행도 q(0~1) → 화면 프레임 진행도(0~1)
+        warp: (kind, q) => attackTimingProgress(q, PLAYER_HIT_PROGRESS[kind] || 0.30),
+        warpTable: (kind) => {
+          const h = PLAYER_HIT_PROGRESS[kind] || 0.30, out = [];
+          for (let i = 0; i <= 20; i++) { const q = i / 20; out.push([+q.toFixed(2), +attackTimingProgress(q, h).toFixed(3)]); }
+          return { hitAt: h, table: out };
+        },
+        // 지금 그려진 공격 컷과 진행도
+        attackNow: () => ({ kind: player.attackKind,
+          q: player.attackMaxTimer > 0 ? +(1 - player.attackTimer / player.attackMaxTimer).toFixed(3) : null,
+          frame: lastRenderedFrameIdx, hitstop: +(player.hitstop || 0).toFixed(4) }),
+        // 방향을 뺀 뒤 미끄러지는 이론 거리(px) — 일정 마찰이면 v0 × 시간 / 2
+        stopDistance: (speed) => +(Math.abs(Number(speed) || 0) * MOVE_STOP_TIME / 2).toFixed(2)
+      };
     }
 
     requestAnimationFrame(loop);

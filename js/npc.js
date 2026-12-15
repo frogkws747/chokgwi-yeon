@@ -118,7 +118,7 @@
     //   · 8명 모두 '신발 바닥'을 기준선으로 삼아 몸 높이를 118px로 맞췄다 (강찬 116 · 주민 114)
     //   · 발끝 아래로 삐져나온 연기(pad)만 땅에 깔리고, 신발은 지면 y에 정확히 닿는다
     // =========================================================================
-    const ENVOY_ATLAS_URI = "assets/npc/envoy_atlas.webp?v=63.8.1";
+    const ENVOY_ATLAS_URI = "assets/npc/envoy_atlas.webp?v=63.9";
     const ENVOY_FRAMES = [
       { tag: "검을 든 전령", r: [2, 22, 140, 238], w: 70, h: 119, pad: 1, bx: 46, bw: 12, head: 0 },
       { tag: "삿갓·두루마리 전령", r: [144, 24, 94, 236], w: 47, h: 118, pad: 0, bx: 48, bw: 9, head: 0 },
@@ -217,7 +217,7 @@
     //   · 자세와 무관하게 '몸이 땅에 닿는 점'(몸통 bbox 하단 중앙)을 앵커로 삼아 눕고 앉은 자가 뜨지 않는다
     //   · 16명 모두 같은 배율(0.34배) → 선 자 키가 마을 주민(114px)·강찬(116px)과 맞는다
     // =========================================================================
-    const RESIDENT_ATLAS_URI = "assets/npc/resident_atlas.webp?v=63.8.1";
+    const RESIDENT_ATLAS_URI = "assets/npc/resident_atlas.webp?v=63.9";
     const RESIDENT_ATLAS_W = 1024;
     const RESIDENT_ATLAS_H = 1422;
     const RESIDENT_FRAMES = [
@@ -304,7 +304,7 @@
     //   · 몸이 땅에 닿는 점(몸통 알파 하단)을 앵커로 삼아 눕힌 자가 뜨지 않는다 (padB·bodyCx 는 런타임 측정)
     //   · 그리는 크기는 누운 몸 길이가 선 자 키(217px)와 비슷해지게 잡았다
     // =========================================================================
-    const FALLEN_ATLAS_URI = "assets/npc/fallen_atlas.webp?v=63.8.1";
+    const FALLEN_ATLAS_URI = "assets/npc/fallen_atlas.webp?v=63.9";
     const FALLEN_ATLAS_W = 1570;
     const FALLEN_ATLAS_H = 648;
     const FALLEN_FRAMES = [
@@ -1029,8 +1029,8 @@
     initPortraitAtlas();
 
     const PORTRAIT_URIS = {
-      kangchan: "assets/portraits/kangchan.jpg?v=63.8.1",
-      saeryeong: "assets/portraits/saeryeong.jpg?v=63.8.1"
+      kangchan: "assets/portraits/kangchan.jpg?v=63.9",
+      saeryeong: "assets/portraits/saeryeong.jpg?v=63.9"
     };
     const portraitWrapEl = document.getElementById("dialogue-portrait-wrap");
     const portraitImgEl = document.getElementById("dialogue-portrait-img");

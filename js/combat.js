@@ -7,10 +7,23 @@
  * 원본 v63.4 단일 HTML을 기능 변경 없이 잘라 옮긴 파일이다.
  * ========================================================================= */
 
-/* --- 이 파일이 선언하는 전역 (8개) ---
+/* --- 이 파일이 선언하는 전역 (9개) ---
    damageEnemy, triggerSealPassivesOnHit, resolvePlayerAttackHits, updateCrescentProjectile, hurtPlayerFromEnemy, fireEnemyArrow
-   fireFoxOrb, executeEnemySpecial
+   fireFoxOrb, executeEnemySpecial, applyHitstop
    ------------------------------------ */
+    // [v63.9] 적중 히트스톱 — 상한(HITSTOP_MAX) + 대상별 재적용 가드(HITSTOP_GUARD).
+    //   다단히트·다수 적 동시 적중이 겹쳐도 '더한 값'으로 누적되지 않고(항상 max),
+    //   상한을 넘지 않으며, 같은 대상에 연달아 걸리는 것도 가드 간격만큼 막는다.
+    function applyHitstop(target, dur, force = false) {
+      if (!target) return 0;
+      const want = Math.min(HITSTOP_MAX, Math.max(0, Number(dur) || 0));
+      if (!(want > 0)) return target.hitstop || 0;
+      const now = state.animTime || 0;
+      if (!force && target.hitstopUntil && now < target.hitstopUntil) return target.hitstop || 0;
+      target.hitstop = Math.min(HITSTOP_MAX, Math.max(target.hitstop || 0, want));
+      target.hitstopUntil = now + HITSTOP_GUARD;
+      return target.hitstop;
+    }
     function damageEnemy(enemy, amount, knockVx, knockdown, isCritical = false, opts = null) {
       // [v63.7] 👹 계단 하강 연출 중인 두목은 맞지 않는다 — 연출이 중간에 끊기지 않게
       if (enemy.introDescent && enemy.introDescent.phase !== "done") return;
@@ -21,9 +34,9 @@
         isCritical = true;
       }
       enemy.hp -= amount;
-      // [v35] 히트스톱 — 약타 0.035초, 강타·발차기·박치기 0.065초 동안 피격자의 몸과 모션이 멈춘다
+      // [v35] 히트스톱 — 약타 45ms, 강타·발차기·박치기 60ms 동안 피격자의 몸과 모션이 멈춘다 ([v63.9] 상한·가드)
       const heavyHit = !!(knockdown || isCritical || amount >= 24);
-      enemy.hitstop = Math.max(enemy.hitstop || 0, heavyHit ? HITSTOP_HEAVY : HITSTOP_LIGHT);
+      applyHitstop(enemy, heavyHit ? HITSTOP_HEAVY : HITSTOP_LIGHT);
       enemy.hurtTimer = heavyHit ? 0.28 : 0.18;
       enemy.hurtMax = enemy.hurtTimer;
       enemy.vx = knockVx;
@@ -197,7 +210,7 @@
       if (hitAny) {
         player.hitApplied = true;
         // [v35] 때린 쪽도 같은 시간만큼 얼어붙어 손맛이 묵직해진다 (맞은 쪽은 damageEnemy에서)
-        player.hitstop = Math.max(player.hitstop || 0, strongHit ? HITSTOP_HEAVY : HITSTOP_LIGHT);
+        applyHitstop(player, strongHit ? HITSTOP_HEAVY : HITSTOP_LIGHT);
         triggerSealPassivesOnHit(hitCenterX, dmgMult);
       }
     }
@@ -236,7 +249,7 @@
       state.hp = Math.max(1, state.hp - dmg);
       cancelCharge();   // [v25] 맞으면 모으던 기가 풀린다
       player.bufferLight = 0; player.bufferHeavy = 0; player.bufferHeavyKind = null;   // [v35] 맞으면 담아 둔 입력도 날아간다
-      player.hitstop = Math.max(player.hitstop || 0, baseDmg >= 14 ? HITSTOP_HEAVY : HITSTOP_LIGHT);   // [v35] 피격 히트스톱
+      applyHitstop(player, baseDmg >= 14 ? HITSTOP_HEAVY : HITSTOP_LIGHT);   // [v35] 피격 히트스톱 ([v63.9] 상한·가드)
       // [v52] 피격 소리 — 지금 조작 중인 캐릭터의 목소리
       SFX.sample(state.activeChar === "kangchan" ? "hurt_kangchan" : "hurt_saeryeong", { vol: 0.7, gap: 220 });
       SFX.playThud(90, 0.12, 0.16);

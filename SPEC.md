@@ -2,12 +2,37 @@
 
 > 이 문서는 피클·제미나이·챗GPT 등 **여러 AI와 사람이 같은 저장소를 함께 고칠 때 지키는 공용 규칙**이다.
 > 코드를 고치기 전에 이 문서를 끝까지 읽고, 고친 뒤에는 아래 「검수 체크리스트」를 그대로 밟는다.
-> 기준 판: **`[v63.8.1]`**(2026-12-15). v63.8 위에 **모바일 화면 비율(작은 화면 HUD·버튼 자동 축소) + `☰ 메뉴 → ⛶ 전체화면`** 을 올린 핫픽스다
-> (게임 규칙·좌표·저장 형식 변화 없음). 바뀐 것은 아래 「v63.8.1 변경 요약」 참고.
+> 기준 판: **`[v63.9]`**(2026-12-15). v63.8.1 위에 **이동 감속 마찰 · 공격 선딜/휘두름 타이밍 대비 · 적중 히트스톱** 을 올린 판이다
+> (좌표·저장 형식·화면 배치 변화 없음). 바뀐 것은 아래 「v63.9 변경 요약」 참고.
 
 ---
 
-## 0-0. v63.8.1 변경 요약 (2026-12-15)
+## 0-0. v63.9 변경 요약 (2026-12-15)
+
+**손맛(조작감) 판.** 걸음을 뗄 때 미끄러지는 짧은 마찰, 공격의 선딜→휘두름 프레임 대비,
+적에게 실제로 맞는 순간의 50ms 히트스톱을 넣었다. 좌표·저장 형식·화면 배치·에셋은 손대지 않았고,
+v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.8.1 모바일 비율/전체화면은 그대로다.
+
+| 항목 | v63.8.1 | v63.9 |
+|---|---|---|
+| 이동 | 방향을 떼면 **그 프레임에 즉시 정지** | **감속 마찰** — 뗀 순간 속도 기준 감속도(속도 / `MOVE_STOP_TIME`)로 **약 0.09초** 동안 줄어 멈춘다. 걷기 8px · 달리기 9.5px 만큼만 미끄러진다 |
+| 이동 구현 | 위치를 직접 더함 (`x += mx × spd × dt`) | `player.moveVx·moveVy`(px/s)로 굴리고, 감속 스텝도 `fieldStepClamp`·x 클램프·`clampWalkY` 를 그대로 탄다 |
+| 감속 캔슬 | — | 공격·피격·넘어짐·스킬 시전·회피·히트스톱·점프로 상태가 바뀌면 잔여 속도를 **즉시 0** (미끄러지며 자세가 어긋나지 않는다) |
+| 공격 프레임 | 시트 fps 로 **균일 재생** (kc1 = 100/100/100ms) | **선딜 묵직 + 휘두름 빠름** — 공격 진행도 q 를 `attackTimingProgress()` 곡선에 태운다. kc1 = **111/74/98ms**, kc2 = 117/72/94ms |
+| 타격 시점 | `PLAYER_HIT_PROGRESS` (모션 진행도) | **그대로** — 곡선이 `hitAt` 을 꼭짓점으로 고정해, 맞는 순간의 컷·시각이 v63.8.1 과 같다 (kc1 41컷·141ms, kc2 49컷·164ms) |
+| 히트스톱 길이 | 약타 35ms · 강타 65ms | **약타 45ms · 강타 60ms** (`HITSTOP_LIGHT`/`HITSTOP_HEAVY`) |
+| 히트스톱 상한·가드 | 없음(`Math.max` 만) | **`HITSTOP_MAX` 75ms 상한** + **`HITSTOP_GUARD` 55ms 재적용 가드** (`applyHitstop()` 단일 경로) — 다단히트·다수 적 동시 적중에도 더해지지 않는다 |
+| 히트스톱 중 오디오·시계 | — | 그대로 — 히트스톱은 `player.attackTimer`·모션만 멈추고 **게임 루프·`state.animTime`·Web Audio 는 계속 흐른다** (`dt` 는 `loop()` 에서 0.05 상한) |
+| 배지·쿼리 | `[v63.8.1]` · `?v=63.8.1` | `[v63.9]` · `?v=63.9` (에셋 쿼리 포함 일괄) |
+
+핵심 상수(`js/core.js`): `MOVE_STOP_TIME 0.09` · `MOVE_STOP_SNAP 6` · `ATK_WARP_WINDUP 1.45` · `ATK_WARP_SWING 0.85` ·
+`HITSTOP_LIGHT 0.045` · `HITSTOP_HEAVY 0.060` · `HITSTOP_MAX 0.075` · `HITSTOP_GUARD 0.055`.
+
+검수 훅: `window.__v639` = `stopMs` · `moveStop` · `velocity()` · `hitstop()` · `warp(kind,q)` · `warpTable(kind)` · `attackNow()` · `stopDistance(v)`.
+
+---
+
+## 0-1. v63.8.1 변경 요약 (2026-12-15)
 
 **폰을 가로로 눌렀을 때 화면을 가리던 HUD·버튼을 게임 상자 비율에 맞춰 줄이고, 주소창을 걷어낼 `⛶ 전체화면` 버튼을 넣은 판.**
 게임 규칙·좌표·저장 형식은 손대지 않았다. `1024×576` 이상(데스크톱·태블릿 가로)은 **v63.8 과 같은 크기·위치**다.
@@ -27,7 +52,7 @@
 
 ---
 
-## 0-1. v63.8 변경 요약 (2026-12-15)
+## 0-2. v63.8 변경 요약 (2026-12-15)
 
 **그림이 서는 자리(발바닥)와 그림자, 그리고 배율을 만질 수 있는 손잡이**를 정리한 판.
 게임 규칙·좌표·저장 형식은 손대지 않았고, v63.7 화면(특히 산적 소굴 두목 하강)은 그대로 보존했다.
@@ -61,7 +86,7 @@
 
 ---
 
-## 0-2. v63.7 변경 요약 (2026-12-15)
+## 0-3. v63.7 변경 요약 (2026-12-15)
 
 전라도 산적 소굴(중간보스방, `cave2`)만 **1024×576 한 화면 고정 방**으로 다시 짓고, 두목 산적이 계단 위에서
 작게 대기하다가 암전·대화가 끝난 뒤 계단을 걸어 내려오며 원근으로 커지는 연출을 넣은 판.
@@ -83,7 +108,7 @@
 
 ---
 
-## 0-3. v63.6 변경 요약 (2026-12-15)
+## 0-4. v63.6 변경 요약 (2026-12-15)
 
 사용자 지적 3건(동굴에 하늘·달이 보임 / 막 넘어갈 때 배경이 팝 하고 등장 / 첫 로딩이 무김)을 한 판에 고친 판.
 게임 규칙·좌표·저장 형식은 손대지 않았다.
@@ -106,7 +131,7 @@
 
 ---
 
-## 0-4. 이전 판(v63.5) 변경 요약 (2026-12-15)
+## 0-5. 이전 판(v63.5) 변경 요약 (2026-12-15)
 
 첫 번째 안전 정리 — 그림을 미리 다 받아 두던 것을 '그 구역에 들어설 때'로 미루고, 파노라마가 이미 덮는
 지면·원경 채우기를 건너뛴 판. 게임 규칙·좌표·저장은 손대지 않았다.
@@ -169,7 +194,7 @@ chokgwi-yeon/
 | 1 | `js/audio.js` | 효과음·BGM 엔진 (합성음 + 내장 mp3, 구역별 BGM 크로스페이드) | 443 | 12 |
 | 2 | `js/data.js` | 기초 데이터 (조선 10도·마을 이름·스킬 DB·퀘스트·도감 원본) | 565 | 23 |
 | 3 | `js/config.js` | 세계 좌표·걷기 경계·진입 불가 박스·캐릭터 배율 상수 | 397 | 37 |
-| 4 | `js/core.js` | 캔버스/2D 문맥·전역 상태(state·player)·전투 속도 상수 | 282 | 57 |
+| 4 | `js/core.js` | 캔버스/2D 문맥·전역 상태(state·player)·전투 속도 상수 | 357 | 71 |
 | 5 | `js/dialogue.js` | 대화창 큐·초상화 아틀라스(62종)·말풍선 배지 | 134 | 23 |
 | 6 | `js/npc.js` | NPC 초상화 배정·마을 주민·필드 주민·구출·필드 이벤트·그림자 전령 | 1321 | 90 |
 | 7 | `js/gear.js` | 장비 인벤토리·등급·강화·판매·장비 토스트 | 587 | 54 |
@@ -180,20 +205,20 @@ chokgwi-yeon/
 | 12 | `js/skills.js` | 무공 발동·스킬 연출·콤보 슬롯·커맨드 무공 이기어검 | 1212 | 62 |
 | 13 | `js/ui.js` | 무공창·마을 상점·조선 10도 지도·메뉴 패널 | 415 | 13 |
 | 14 | `js/player.js` | 커맨드 무공 판정·키/터치 입력·이동·교대·기본 콤보·차지 | 922 | 69 |
-| 15 | `js/combat.js` | 타격 판정·피격·적 원거리 공격·적 특수기 | 403 | 8 |
-| 16 | `js/update.js` | 게임 상태 갱신 1스텝(update) — 적 AI·충돌·이벤트 진행 | 887 | 2 |
+| 15 | `js/combat.js` | 타격 판정·피격·적 원거리 공격·적 특수기 | 418 | 9 |
+| 16 | `js/update.js` | 게임 상태 갱신 1스텝(update) — 적 AI·충돌·이벤트 진행 | 957 | 2 |
 | 17 | `js/background.js` | 계절 팔레트·바닥 타일·원경(파노라마)·지면·마을/필드 파노라마 | 677 | 38 |
 | 18 | `js/props.js` | 배경 구조물·포탈·폐가·소품·연기(ash)·월드 배경 조립 | 829 | 10 |
 | 19 | `js/render-world.js` | 봉인 호랑이·토템·NPC/주민/드롭 그리기·캐릭터 실루엣 | 544 | 17 |
 | 20 | `js/assets.js` | 에셋 레지스트리(스프라이트·배경·아틀라스)·프리로드(preloadSpriteSet)·지연 로드·막 전환 암전·광원 | 1175 | 42 |
 | 21 | `js/animation.js` | 모션 키·스킬 연출 정의(SKILL_MOTION/FX)·부드러운 애니 선택 | 214 | 12 |
-| 22 | `js/sprites.js` | 고화질(Lanczos) 프레임 굽기·캐릭터 시트 캐시·프레임 그리기 | 579 | 32 |
+| 22 | `js/sprites.js` | 고화질(Lanczos) 프레임 굽기·캐릭터 시트 캐시·프레임 그리기 | 617 | 32 |
 | 23 | `js/render-player.js` | 원근(depth)·회피 잔상·플레이어 그리기 | 253 | 16 |
 | 24 | `js/render-enemy.js` | 적 스프라이트 그리기·적 탄막·검기/베기 이펙트 | 436 | 18 |
 | 25 | `js/draw.js` | 한 프레임 렌더 순서(draw) — 배경→구조물→캐릭터→HUD→암전 | 411 | 1 |
 | 26 | `js/prologue.js` | 프롤로그 컷신(5장면)·타이틀 화면·이어하기·부팅(bootLoad) | 520 | 46 |
 | 27 | `js/editor.js` | DEV 맵 에디터 (상태·조이스틱 + 팔레트·배치·내보내기) — 아래 NOTE 참조 | 1176 | 95 |
-| 28 | `js/main.js` | 게임 루프·커스텀맵 로드·에디터 배선·⛶ 전체화면·첫 프레임 시작 | 703 | 3 |
+| 28 | `js/main.js` | 게임 루프·커스텀맵 로드·에디터 배선·⛶ 전체화면·첫 프레임 시작 | 726 | 3 |
 
 ### 왜 이 순서인가 (의존 요약)
 
@@ -226,7 +251,7 @@ chokgwi-yeon/
 
 ### `js/core.js` — 캔버스/2D 문맥·전역 상태(state·player)·전투 속도 상수
 
-전역 64개: `CHAR_S`, `HERO_MUL`, `HERO_S`, `HERO_ANIM_SCALE`, `ATK_ANIMS`, `heroAnimScale`, `HERO_SHEETS`, `HERO_FRAME_SCALE`, `heroFrameScale`, `heroScaleOf`, `CHAR_SPRITE_TUNE`, `CHAR_TUNE_IDLE`, `charTuneRow`, `charTuneScale`, `charTuneFoot`, `charTuneFlip`, `tuneKeyOf`, `DEPTH_Q`, `depthQuant`, `warmDepthQ`, `HIT_S`, `FX_S`, `canvas`, `ctx`, `state`, `player`, `enemies`, `drops`, `projectiles`, `enemyShots`, `effects`, `props`, `npcs`, `portals`, `CHARGE_THRESHOLD`, `CHARGE_RADIUS`, `CHARGE_CRESCENT_VX`, `CHARGE_CRESCENT_LIFE`, `SPEED_SCALE_V36`, `s36`, `ATTACK_CANCEL_PROGRESS`, `COMBO_BUFFER`, `COMBO_HOLD`, `PLAYER_HIT_PROGRESS`, `ENEMY_TELE_MELEE`, `ENEMY_TELE_RANGED`, `ENEMY_SPECIAL_WINDUP`, `ENEMY_CD_ATTACK`, `HITSTOP_LIGHT`, `HITSTOP_HEAVY`, `PLAYER_WALK_SCALE`, `ENEMY_MOVE_SCALE`, `RUN_MULT`, `RUN_ANIM_MUL`, `RUN_TAP_WINDOW`, `JOY_RUN_PUSH`, `JOY_DEADZONE`, `CMD_WINDOW`, `CMD_ART_CD`, `PARRY_WINDOW`, `PARRY_INVULN`, `PARRY_RADIUS`, `GRAD_CACHE`, `cachedGrad`
+전역 71개: `CHAR_S`, `HERO_MUL`, `HERO_S`, `HERO_ANIM_SCALE`, `ATK_ANIMS`, `heroAnimScale`, `HERO_SHEETS`, `HERO_FRAME_SCALE`, `heroFrameScale`, `heroScaleOf`, `CHAR_SPRITE_TUNE`, `CHAR_TUNE_IDLE`, `charTuneRow`, `charTuneScale`, `charTuneFoot`, `charTuneFlip`, `tuneKeyOf`, `DEPTH_Q`, `depthQuant`, `warmDepthQ`, `HIT_S`, `FX_S`, `canvas`, `ctx`, `state`, `player`, `enemies`, `drops`, `projectiles`, `enemyShots`, `effects`, `props`, `npcs`, `portals`, `CHARGE_THRESHOLD`, `CHARGE_RADIUS`, `CHARGE_CRESCENT_VX`, `CHARGE_CRESCENT_LIFE`, `SPEED_SCALE_V36`, `s36`, `ATTACK_CANCEL_PROGRESS`, `COMBO_BUFFER`, `COMBO_HOLD`, `PLAYER_HIT_PROGRESS`, `ENEMY_TELE_MELEE`, `ENEMY_TELE_RANGED`, `ENEMY_SPECIAL_WINDUP`, `ENEMY_CD_ATTACK`, `HITSTOP_LIGHT`, `HITSTOP_HEAVY`, `HITSTOP_MAX`, `HITSTOP_GUARD`, `MOVE_STOP_TIME`, `MOVE_STOP_SNAP`, `ATK_WARP_WINDUP`, `ATK_WARP_SWING`, `attackTimingProgress`, `PLAYER_WALK_SCALE`, `ENEMY_MOVE_SCALE`, `RUN_MULT`, `RUN_ANIM_MUL`, `RUN_TAP_WINDOW`, `JOY_RUN_PUSH`, `JOY_DEADZONE`, `CMD_WINDOW`, `CMD_ART_CD`, `PARRY_WINDOW`, `PARRY_INVULN`, `PARRY_RADIUS`, `GRAD_CACHE`, `cachedGrad`
 
 ### `js/dialogue.js` — 대화창 큐·초상화 아틀라스(62종)·말풍선 배지
 
@@ -270,7 +295,8 @@ chokgwi-yeon/
 
 ### `js/combat.js` — 타격 판정·피격·적 원거리 공격·적 특수기
 
-전역 8개: `damageEnemy`, `triggerSealPassivesOnHit`, `resolvePlayerAttackHits`, `updateCrescentProjectile`, `hurtPlayerFromEnemy`, `fireEnemyArrow`, `fireFoxOrb`, `executeEnemySpecial`
+전역 9개: `damageEnemy` · `triggerSealPassivesOnHit` · `resolvePlayerAttackHits` · `updateCrescentProjectile` ·
+`hurtPlayerFromEnemy` · `fireEnemyArrow` · `fireFoxOrb` · `executeEnemySpecial` · **`applyHitstop`** ([v63.9] 히트스톱 단일 경로)
 
 ### `js/update.js` — 게임 상태 갱신 1스텝(update) — 적 AI·충돌·이벤트 진행
 
@@ -350,6 +376,16 @@ chokgwi-yeon/
 - **진입 불가 구역은 네모박스**로 정의한다: `FIELD_BLOCK_BOXES_JEONLA`(전라도 필드), `inBlockBox`, `pushOutOfBoxes`.
   적도 같은 박스를 쓴다(`clampEnemyWalkY`). 새 막을 열 때는 박스 목록과 `FIELD_WALK_JEONLA` 계단 표를 함께 고친다.
 - 걷기/회피 한 걸음 보정은 `fieldStepClamp(preX, preY)` 하나만 거친다.
+- **[v63.9] 손맛(감속·공격 타이밍·히트스톱)을 만질 때 지킬 네 줄**
+  - 이동은 **`player.moveVx · moveVy`(px/s) 한 쌍으로만** 만진다. 위치를 직접 더하는 코드를 새로 넣지 않는다.
+    감속 스텝도 `fieldStepClamp` · x 클램프(`70 ~ zoneW()-70`) · `clampWalkY` 를 그대로 타야 절벽·블록 박스로 밀려나지 않는다.
+  - 공격 프레임 간격은 **`attackTimingProgress(q, PLAYER_HIT_PROGRESS[attackKind])`** 로만 늘렸다 줄인다.
+    곡선이 `hitAt` 을 꼭짓점으로 고정하므로, `PLAYER_HIT_PROGRESS` 를 건드리지 않는 한 맞는 **컷 번호와 시각은 그대로**다.
+    공중(`jump…`)·시전(`skill…`) 모션에는 적용하지 않는다(체공·시전 시간과 엮여 있다).
+  - 히트스톱은 **`applyHitstop(대상, 초)` 하나만** 쓴다. `x.hitstop = ...` 을 직접 쓰면 **상한(`HITSTOP_MAX`)·가드(`HITSTOP_GUARD`)** 가 빠져
+    다단히트에서 화면이 길게 얼어붙는다. 히트스톱 값은 항상 `Math.max` 로만 세우고 더하지 않는다.
+  - 히트스톱 동안 `state.animTime` · Web Audio · 쿨다운은 멈추지 않는다. `update()` 첫머리의 `state.hitstop` 얼리기는
+    **스킬 연출용 화면 정지** 전용이고 그 값도 대입/`Math.max` 뿐이다(누적 금지).
 - **[v63.7] 산적 소굴(`cave2`)은 예외 규칙을 가진 한 화면 방이다** — 고칠 때 이 네 줄을 지킨다.
   - **폭 1024** — `isCave2Room()` 이 참일 때만 `zoneW()` 가 `CAVE2_ROOM_W(1024)` 를 돌려준다. 카메라 X 는 늘 0.
     **9막 동굴(`cave`)과 다른 구역은 2600 그대로** — `zoneW()` 에 다른 분기를 더하지 않는다.
@@ -379,14 +415,15 @@ chokgwi-yeon/
   화살표 래퍼(`tagSwitch: () => tagSwitch()`)를 유지한다. `[v63.6]` 은 `window.__v636`(`fade()`·`caveZone()`·`bootHeavy()`),
   `[v63.7]` 은 `window.__v637`(`room()`·`boss()`·`depthAt()`·`pano()`·`skipDescent()`·`startDescent()`)을,
   `[v63.8]` 은 `window.__v638`(`tune()`·`tuneOf()`·`setTune()`·`clearTune()`·`panel()`·`open()`·`close()`·`step()`·`flip()`·`copy()`·
-  `footProbe()`·`shadowProbe()`·`anchorMath()`)를 더했다.
+  `footProbe()`·`shadowProbe()`·`anchorMath()`)를 더했고, `[v63.8.1]` 은 `window.__v6381`(`uiScale()`·`boxes()`·`fullscreen()`·`toggle()`),
+  `[v63.9]` 은 `window.__v639`(`stopMs`·`moveStop`·`velocity()`·`hitstop()`·`warp()`·`warpTable()`·`attackNow()`·`stopDistance()`)를 더했다.
 
 ---
 
 ## 6. 에셋
 
 - 그림·소리는 전부 `assets/` 아래 실제 파일이다. base64 `data:` URI 를 코드에 다시 넣지 않는다.
-- 코드에서는 `src: "assets/….webp?v=63.8.1"` 처럼 **상대경로 + 버전 쿼리**로 읽는다.
+- 코드에서는 `src: "assets/….webp?v=63.9"` 처럼 **상대경로 + 버전 쿼리**로 읽는다.
   (`js/assets.js` 의 `preloadSpriteSet`, `IMG_CACHE`, `px:1.4` 팩 아틀라스·Lanczos 굽기 경로는 원본 그대로다.)
 - **그림·소리를 교체하면 파일 이름은 그대로 두고 `?v=` 숫자(= `index.html` 의 스크립트 버전)만 올린다.**
   폰 브라우저가 옛 파일을 캐시로 들고 있으면 “왜 수정이 안 보이지?”가 되기 때문이다.
@@ -500,5 +537,18 @@ python3 -m http.server 8811 --bind 127.0.0.1 --directory .   # 저장소 루트�
       라벨이 `⛶ 전체화면 해제` 로 바뀐다. 미지원 브라우저(카카오톡 인앱 등)에서는 아무 일도 없고 오류도 없다
 - [ ] **[v63.8.1] 버튼이 줄어도 눌린다** — 모바일 가로에서 `#btn-atk`·`#btn-skill1/2`·`#btn-jmp`·`#btn-dodge` 탭이
       전부 먹고(점프는 `player.z` 상승), 왼쪽 필드를 짚으면 이동 패드가 뜬다
+- [ ] **[v63.9] 방향을 떼면 약 0.08~0.09초 미끄러진 뒤 선다** — `window.__v639.velocity()` 가 0 이 되고
+      미끄러진 거리는 걷기 8px · 달리기 10px 안(`stopDistance(217)` = 9.8). 정지 시간이 0 이면 v63.8.1 그대로인 것이다
+- [ ] **[v63.9] 경계에서 밀려나지 않는다** — 오른쪽 끝·위·아래 경계에 붙은 뒤 방향을 떼도 `x ≤ zoneW()-70` ·
+      `y` 가 `zoneWalkTop()`~`zoneWalkBottom()` 안 (감속 스텝이 보정을 안 타면 여기서 넘친다)
+- [ ] **[v63.9] 선딜은 묵직하고 휘두름은 빠르다** — `window.__v639.warpTable('kc1')` 이 q 0.05 → **0.022**(느림),
+      q 0.35 → **0.368**(빠름), q 0.32(=hitAt) → **0.32**(고정). 실제 프레임 머문 시간 kc1 = **111 / 74 / 98ms**
+      (v63.8.1 은 100 / 100 / 100ms)
+- [ ] **[v63.9] 맞는 순간의 컷은 v63.8.1 과 같다** — kc1 **41컷 141ms** · kc2 **49컷 164ms** · kc3 **57컷 127ms** ·
+      kc4 **58컷 250ms** · 박치기→발차기 **49컷 161ms** (새령 sr1 17컷 · sr2 25컷 · sr3 32컷)
+- [ ] **[v63.9] 약타 45ms · 강타 60ms 히트스톱** — `window.__v639.hitstop().player` 가 **0.045 / 0.060**,
+      어떤 경우에도 `stopMs.max`(0.075) 를 넘지 않는다
+- [ ] **[v63.9] 다단히트·다수 적 동시 적중에도 화면이 멈추지 않는다** — 4명 동시 적중 시 히트스톱 정지 **50ms 안**,
+      같은 프레임에 `damageEnemy` 를 8번 불러도 값이 더해지지 않는다(0.045 그대로). 히트스톱 동안 `state.animTime` 은 계속 흐른다
 - [ ] GitHub Pages(`https://frogkws747.github.io/chokgwi-yeon/`)에서 같은 항목 재확인
 

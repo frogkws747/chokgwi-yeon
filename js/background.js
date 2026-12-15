@@ -66,7 +66,7 @@
 
     // [v62.0] 🧹 계절 바닥 타일(봄·여름·가을·겨울)은 필드 파노라마로 대체 — 마을 첫 프레임용 town 한 장만 남긴다
     const TILE_URIS = {
-      town: "assets/bg/tile_town.jpg?v=63.8.1"
+      town: "assets/bg/tile_town.jpg?v=63.9"
     };
     const TILE_IMGS = {};
     const TILE_PATTERNS = {};
@@ -108,7 +108,7 @@
     // [v60.0] 🌕 마을 원경 — 사용자가 보낸 보름달 밤하늘(2048×704). 마을에서만 이 장을 쓴다
     // [v61.0] 🌕 보름달 밤하늘 — 124836(2048×704)을 위 400px 만 남겨 1:1(2048px)로 깐다.
     //   달이 110px 로 크게 뜨고, 타일 폭이 2048 이라 한 화면에 달이 두 개 보이지 않는다.
-    VISTA_URIS.town = "assets/bg/vista_town.webp?v=63.8.1";
+    VISTA_URIS.town = "assets/bg/vista_town.webp?v=63.9";
     const VISTA_IMGS = {};
     const VISTA_H = 320;          // 벽타일 높이(canvas px)
     const VISTA_BLEED = 24;       // [v55] 지면과 겹쳐 끝을 안개에 묻는다 (14 → 24)

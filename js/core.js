@@ -7,7 +7,7 @@
  * 원본 v63.4 단일 HTML을 기능 변경 없이 잘라 옮긴 파일이다.
  * ========================================================================= */
 
-/* --- 이 파일이 선언하는 전역 (57개) ---
+/* --- 이 파일이 선언하는 전역 (71개) ---
    CHAR_S, HERO_MUL, HERO_S, HERO_ANIM_SCALE, ATK_ANIMS, heroAnimScale
    HERO_SHEETS, HERO_FRAME_SCALE, heroFrameScale, heroScaleOf, DEPTH_Q, depthQuant
    CHAR_SPRITE_TUNE, CHAR_TUNE_IDLE, charTuneRow, charTuneScale, charTuneFoot, charTuneFlip
@@ -16,7 +16,9 @@
    props, npcs, portals, CHARGE_THRESHOLD, CHARGE_RADIUS, CHARGE_CRESCENT_VX
    CHARGE_CRESCENT_LIFE, SPEED_SCALE_V36, s36, ATTACK_CANCEL_PROGRESS, COMBO_BUFFER, COMBO_HOLD
    PLAYER_HIT_PROGRESS, ENEMY_TELE_MELEE, ENEMY_TELE_RANGED, ENEMY_SPECIAL_WINDUP, ENEMY_CD_ATTACK, HITSTOP_LIGHT
-   HITSTOP_HEAVY, PLAYER_WALK_SCALE, ENEMY_MOVE_SCALE, RUN_MULT, RUN_ANIM_MUL, RUN_TAP_WINDOW
+   HITSTOP_HEAVY, HITSTOP_MAX, HITSTOP_GUARD, MOVE_STOP_TIME, MOVE_STOP_SNAP
+   ATK_WARP_WINDUP, ATK_WARP_SWING, attackTimingProgress
+   PLAYER_WALK_SCALE, ENEMY_MOVE_SCALE, RUN_MULT, RUN_ANIM_MUL, RUN_TAP_WINDOW
    JOY_RUN_PUSH, JOY_DEADZONE, CMD_WINDOW, CMD_ART_CD, PARRY_WINDOW, PARRY_INVULN
    PARRY_RADIUS, GRAD_CACHE, cachedGrad
    ------------------------------------ */
@@ -231,6 +233,10 @@
       bufferHeavy: 0,         // [v35] 모션 중 눌린 특수를 담아 두는 입력 버퍼(초)
       bufferHeavyKind: null,  // [v35] 버퍼에 담긴 특수의 종류(박치기/다리걸기/점프 발차기)
       hitstop: 0,             // [v35] 때리거나 맞을 때 몸·모션이 아주 짧게 멈추는 히트스톱(초)
+      hitstopUntil: 0,        // [v63.9] 히트스톱 중복 적용 가드 — 이 시각(state.animTime) 전에는 다시 걸지 않는다
+      moveVx: 0,              // [v63.9] 이동 속도(px/s) — 방향을 떼면 이 값이 짧게 줄며 감속한다
+      moveVy: 0,
+      moveStopRate: 0,        // [v63.9] 감속 마찰(px/s²) — 입력을 뗀 순간 속도 / MOVE_STOP_TIME
       knockdownTimer: 0,      // [v34] 강한 일격에 넘어져 9행 모션(피격→넘어짐→기상)을 재생
       knockdownCd: 0,         // [v34] 넉다운 연속 발생 방지 쿨타임
       knockVx: 0,             // [v34] 넘어질 때 밀려나는 속도
@@ -296,9 +302,31 @@
     const ENEMY_TELE_RANGED = s36(0.80);
     const ENEMY_SPECIAL_WINDUP = s36(1.25);
     const ENEMY_CD_ATTACK = { boss: s36(1.65), ranged: s36(2.85), melee: s36(2.25) };
-    // [v35] 히트스톱 길이 — 약타 0.035초, 강타·발차기·박치기 0.065초
-    const HITSTOP_LIGHT = 0.035;
-    const HITSTOP_HEAVY = 0.065;
+    // [v63.9] 적중 히트스톱 — 약타 45ms · 강타·발차기·박치기 60ms (기본 50ms 대)
+    //   v35 는 35ms/65ms 였다. 다단히트·다수 적중이 겹쳐도 화면이 멈추지 않게
+    //   한 번에 거는 길이에 상한(HITSTOP_MAX)을, 같은 대상에 다시 거는 간격에 가드(HITSTOP_GUARD)를 둔다.
+    const HITSTOP_LIGHT = 0.045;
+    const HITSTOP_HEAVY = 0.060;
+    const HITSTOP_MAX = 0.075;        // 한 번에 걸리는 최대 길이(초)
+    const HITSTOP_GUARD = 0.055;      // 같은 대상에 히트스톱이 다시 걸리기까지의 최소 간격(초)
+    // [v63.9] 이동 감속 마찰 — 방향 입력을 뗀 뒤 약 0.09초 동안 남은 속도가 줄며 멈춘다
+    //   뗀 순간의 속도에 맞춰 '일정한 감속도'(속도 / MOVE_STOP_TIME)를 쓰기 때문에,
+    //   걷기든 달리기든 멈추는 시간은 같고 미끄러지는 거리는 걷기 4px · 달리기 5px 안쪽이다.
+    //   (벽·계단·블록 박스에서는 감속 스텝도 걷기와 같은 보정을 탄다)
+    const MOVE_STOP_TIME = 0.09;      // 감속이 끝나기까지의 시간(초)
+    const MOVE_STOP_SNAP = 6;         // 이 속도(px/s) 아래로 내려오면 0 으로 끊는다
+    // [v63.9] 공격 프레임 타이밍 대비 — 선딜은 묵직하게(느리게), 휘두름은 빠르게 통과
+    const ATK_WARP_WINDUP = 1.45;     // 선딜 구간 곡선(>1 이면 앞쪽 프레임이 오래 머문다)
+    const ATK_WARP_SWING = 0.85;      // 휘두름 구간 곡선(<1 이면 타격 뒤 프레임이 빨리 지나간다)
+
+    // [v63.9] 공격 모션 진행도 q(0~1) → 화면 프레임 진행도.
+    //   타격 시점 hitAt 은 두 곡선이 만나는 꼭짓점이라, 판정이 터지는 순간의 컷은 v63.8 과 똑같다.
+    function attackTimingProgress(q, hitAt) {
+      const a = Math.max(0.02, Math.min(0.98, Number(hitAt) || 0.30));
+      const t = Math.max(0, Math.min(1, Number(q) || 0));
+      if (t <= a) return a * Math.pow(t / a, ATK_WARP_WINDUP);
+      return a + (1 - a) * Math.pow((t - a) / (1 - a), ATK_WARP_SWING);
+    }
 
     // =========================================================================
     // [v36] 걷기·달리기 · 반격기 · 커맨드 무공 상수

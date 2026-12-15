@@ -537,7 +537,18 @@
           lastMotionSignature = "";
         }
 
-        const elapsed = anim.loop ? state.animTime : Math.max(0, state.animTime - motionStartTime);
+        let elapsed = anim.loop ? state.animTime : Math.max(0, state.animTime - motionStartTime);
+        // [v63.9] 🗡️ 선딜→휘두름 프레임 타이밍 대비 — 플레이어의 지상 근접 공격만.
+        //   공격 진행도(attackTimer)를 곡선에 태워 "선딜 구간은 천천히, 타격 뒤는 빠르게" 컷을 넘긴다.
+        //   두 곡선의 꼭짓점이 바로 타격 시점(PLAYER_HIT_PROGRESS)이라, 판정이 터지는 순간의 컷은 v63.8 과 같다.
+        //   공중(jump…·skill…) 모션은 v63.8 그대로 둔다 — 체공·시전 시간과 엮여 있어 따로 다룬다.
+        if (!anim.loop && isAttacking && attackKind && player && player.attackKind === attackKind &&
+            player.attackMaxTimer > 0 && (charKey === "kangchan" || charKey === "saeryeong") &&
+            PLAYER_HIT_PROGRESS[attackKind] !== undefined &&
+            animKey.indexOf("jump") !== 0 && animKey.indexOf("skill") !== 0) {
+          const q = 1 - Math.max(0, Math.min(1, player.attackTimer / player.attackMaxTimer));
+          elapsed = attackTimingProgress(q, PLAYER_HIT_PROGRESS[attackKind]) * player.attackMaxTimer;
+        }
         // [v36] 이동 속도에 보폭을 맞춘다 — 걷기는 조금 느리게, 달리기는 빠르게,
         //   적도 이동이 0.82배가 된 만큼 걷는 발놀림을 조금 늦춘다 (미끄러지는 느낌 방지)
         let walkMul = 1;

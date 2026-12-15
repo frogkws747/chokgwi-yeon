@@ -63,7 +63,7 @@
         if (justPressed["KeyE"]) castComboSlot(1);
         if (justPressed["KeyR"]) castYiGiSword();   // [v42] 이기어검술 (강찬 전용)
         if (justPressed["ShiftLeft"] || justPressed["Tab"]) tagSwitch();
-        if (justPressed["Space"] && player.z === 0) { player.vz = TUNING.jumpVel; SFX.playSlash(310, 0.08); }
+        if (justPressed["Space"] && player.z === 0) { player.vz = TUNING.jumpVel; player.moveVx = 0; player.moveVy = 0; player.moveStopRate = 0; SFX.playSlash(310, 0.08); }   // [v63.9] 점프 전환 시 잔여 감속 캔슬
         if (justPressed["KeyC"] || justPressed["KeyL"]) startDodge();   // [v63.1] 회피
         if (justPressed["KeyF"] && state.nearbyInteract) state.nearbyInteract.action();
       }
@@ -129,6 +129,11 @@
         player.hitstop = Math.max(0, player.hitstop - dt);
         motionStartTime += dt;                 // 스프라이트 모션도 같은 시간만큼 멈춘다
       }
+      // [v63.9] 공격·피격·넘어짐·스킬 시전·회피·히트스톱으로 상태가 바뀌면
+      //   남아 있던 감속 속도를 즉시 캔슬한다(미끄러지며 자세가 어긋나지 않게).
+      const freeMoveNow = player.attackTimer <= 0 && player.hurtTimer <= 0 && player.knockdownTimer <= 0 &&
+                          !(player.castTimer > 0) && player.hitstop <= 0 && player.dodgeTimer <= 0;
+      if (!freeMoveNow) { player.moveVx = 0; player.moveVy = 0; player.moveStopRate = 0; }
       if (player.attackTimer > 0) {
         if (player.hitstop <= 0) {
           // [v37] '공격 속도' 옵션만큼 모션이 빨리 흐른다
@@ -143,22 +148,42 @@
         if (keys["KeyW"] || keys["ArrowUp"]) my -= 1;
         if (keys["KeyS"] || keys["ArrowDown"]) my += 1;
         const mag = Math.hypot(mx, my);
+        // [v63.9] 이동은 '속도'로 굴린다 — 방향을 떼면 남은 속도가 약 0.09초 동안 일정한 마찰로 줄며 미끄러진다
         if (mag > 0.05) {
           player.isMoving = true;
           if (mag > 1) { mx /= mag; my /= mag; }
           // [v36] 걷기/달리기 — →→ 두 번 또는 조이스틱 끝까지 밀기
           updateRunState(mx);
           const spd = moveSpeed * (player.isRunning ? RUN_MULT : 1);
-          const preX = player.x, preY = player.y;
-          player.x += mx * spd * dt;
-          player.y += my * spd * 0.85 * dt;
-          // [v62.1] 🗺️ 필드 — 발이 설 수 없는 열(물·계곡·절벽)로는 들어가지 못한다.
-          //   경계선을 따라 오르는 경사면(돌계단)은 그대로 오르고, 못 오르는 턱이면 x 만 되돌린다.
-          fieldStepClamp(preX, preY);
+          player.moveVx = mx * spd;
+          player.moveVy = my * spd * 0.85;
+          player.moveStopRate = 0;
           if (Math.abs(mx) > 0.15) player.facing = mx > 0 ? 1 : -1;
           if (player.isRunning) spawnRunDust(dt);
         } else {
           player.isRunning = false; player.runDir = 0;
+          // 입력을 뗐다 — 뗀 순간의 속도에 맞춰 감속도를 정해 두면, 걷기든 달리기든 약 0.09초에 멈춘다
+          const spdNow = Math.hypot(player.moveVx, player.moveVy);
+          if (spdNow > 0) {
+            if (!(player.moveStopRate > 0)) player.moveStopRate = spdNow / MOVE_STOP_TIME;
+            const nextSpd = Math.max(0, spdNow - player.moveStopRate * dt);
+            const k = nextSpd / spdNow;
+            player.moveVx *= k; player.moveVy *= k;
+          }
+        }
+        if (player.moveVx || player.moveVy) {
+          const preX = player.x, preY = player.y;
+          player.x += player.moveVx * dt;
+          player.y += player.moveVy * dt;
+          // [v62.1] 🗺️ 필드 — 발이 설 수 없는 열(물·계곡·절벽)로는 들어가지 못한다.
+          //   감속 스텝도 같은 보정을 타서 경계·블록 박스 밖으로 밀려나지 않는다.
+          fieldStepClamp(preX, preY);
+          const restSpd = Math.hypot(player.moveVx, player.moveVy);
+          if (restSpd < MOVE_STOP_SNAP) { player.moveVx = 0; player.moveVy = 0; player.moveStopRate = 0; }
+          // 남은 미끄러짐 동안에는 걷기 모션을 유지한다(서 있는 자세로 미끄러지지 않게)
+          else if (mag <= 0.05 && restSpd > 24) player.isMoving = true;
+        } else if (player.moveStopRate) {
+          player.moveStopRate = 0;
         }
       }
 

@@ -69,7 +69,7 @@
  *   투명 WebP · source-over · 3열×2행 · **앞 5프레임(0~4)만** · 6번 칸은 워터마크 자리라 읽지 않는다.
  *   로드 시점에 실행되는 코드는 `new Image()` + src 지정뿐이다(다른 파일의 함수를 부르지 않는다).
  * ═══════════════════════════════════════════════════════════════════════ */
-    const VFX_SHEET_VER = "63.10.1";
+    const VFX_SHEET_VER = "63.10.1b";
     const VFX_SHEET = {
       slash_kang: { src: "assets/vfx/slash_kang.webp?v=" + VFX_SHEET_VER, cols: 3, rows: 2, frames: 5,
         img: null, ready: false, error: false, asked: false },

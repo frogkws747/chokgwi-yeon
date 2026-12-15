@@ -65,8 +65,8 @@
     const HUD_FONT = '"Malgun Gothic","Apple SD Gothic Neo",sans-serif';
     // 프레임 그림 — 사용자 원본 124846.jpg 에서 누끼만 딴 두 장
     const HUD_FRAME_SRC = {
-      kc: "assets/ui/hud_frame_kc.webp?v=63.5",
-      sr: "assets/ui/hud_frame_sr.webp?v=63.5"
+      kc: "assets/ui/hud_frame_kc.webp?v=63.6",
+      sr: "assets/ui/hud_frame_sr.webp?v=63.6"
     };
     // 프레임 그림 안쪽 10칸 슬롯 [x, y, w, h] — 금테 안쪽만 뽑은 좌표
     const HUD_CELLS = {

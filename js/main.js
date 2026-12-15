@@ -16,6 +16,7 @@
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
       update(dt);
+      zoneFadeTick(dt);    // [v63.6] 막 전환 암전 — 새 배경이 준비되면 걷어 올린다
       v58EditorTick(dt);   // [v58] 에디터 조이스틱 — 카메라/선택물 이동
       draw();
       dhTick(dt);          // [v49] 호랑이 프레임 HUD — 모달·일시정지와 무관하게 항상 돈다
@@ -81,6 +82,22 @@
         snapshotCount: () => editorState.undoStack.length
       };
       window.__v40 = window.__v39;   // [v40] 같은 핸들의 새 이름
+      // [v63.6] 검수 창구 — 막 전환 암전 · 동굴 판정 · 지연 로드 상태
+      window.__v636 = {
+        version: "v63.6",
+        fade: () => ({ phase: ZONE_FADE.phase, a: +ZONE_FADE.a.toFixed(2), key: ZONE_FADE.key,
+          held: ZONE_FADE.held, timeout: ZONE_FADE.timeout }),
+        caveZone: () => (!state || state.zoneType === "town") ? false
+          : (fieldPanoKeyFor() === "cave" || fieldPanoKeyFor() === "cave2"),
+        panoReady: (k) => zonePanoReady(k),
+        bootHeavy: () => ({ v39: !!IMG_CACHE.v39, v58: !!IMG_CACHE.v58,
+          buildings: Object.keys(BUILDING_CACHE).length, hanok: Object.keys(HANOK_CACHE).length,
+          tiles: !!IMG_CACHE.tiles }),
+        ensureEditorAssets: () => ensureEditorAssets(),
+        ensureTileAtlas: () => ensureTileAtlas(),
+        prefetchNext: () => prefetchNextFieldPano(),
+        loadedKeys: () => Object.keys(IMG_CACHE)
+      };
       // [v58] 검수용 — 신규 38종 · 광원 · 에디터 조이스틱
       window.__v58 = {
         version: "v58",
@@ -121,7 +138,7 @@
       });
       // [v62.1] 검수 창구 — 필드 걷기 경계(walkTop(x))·필드 원근(fieldDepth)
       window.__v621 = {
-        version: "v63.5",
+        version: "v63.6",
         keys: () => Object.keys(FIELD_WALK),
         table: (k) => (FIELD_WALK[k] || []).map((p) => [p[0], p[1]]),
         topAt: (x) => fieldWalkTopAt(x),
@@ -150,7 +167,7 @@
       };
       // [v62.0] 검수 창구 — 필드 파노라마 5단계 · 새령 공격/달리기 배율 · 쓰러진 주민 20종
       window.__v62 = {
-        version: "v63.5",
+        version: "v63.6",
         worldW: TUNING.worldW, fieldW: FIELD_PANO_W, scale: FIELD_PANO_SCALE,
         srcY: FIELD_PANO_SRC_Y, bottomY: FIELD_PANO_BOTTOM_Y,
         panoKeyFor: (i) => fieldPanoKeyFor(i),
@@ -178,7 +195,7 @@
       };
       // [v62.3] 검수 창구 — 지금 구역의 걷기 경계·차단 박스를 그대로 돌려준다 (오버레이 검수용)
       window.__v623 = {
-        version: "v63.5",
+        version: "v63.6",
         key: () => (state && state.zoneType === "stage") ? fieldPanoKeyFor() : null,
         table: (k) => { const t = FIELD_WALK_JEONLA[k || fieldPanoKeyFor()] || []; return t.map((p) => [p[0], p[1]]); },
         boxes: (k) => { const b = FIELD_BLOCK_BOXES_JEONLA[k || fieldPanoKeyFor()] || []; return b.map((r) => r.slice()); },

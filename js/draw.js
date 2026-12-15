@@ -405,5 +405,7 @@
       }
       drawWalkBoundsDebug();   // [v62.1] 검수용 띠 시각화 (기본은 꺼짐)
       ctx.restore();
+      // [v63.6] 🎬 막 전환 암전 — 화면 맨 위 레이어(배경 지연 로드 대기)
+      drawZoneFade();
     }
 

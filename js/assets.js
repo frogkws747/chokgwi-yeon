@@ -7,13 +7,14 @@
  * 원본 v63.4 단일 HTML을 기능 변경 없이 잘라 옮긴 파일이다.
  * ========================================================================= */
 
-/* --- 이 파일이 선언하는 전역 (34개) ---
+/* --- 이 파일이 선언하는 전역 (42개) ---
    EMBEDDED_SPRITES, SHEET_FRAMES_PER_ROW, spriteCache, BUILDING_SPRITES, EFFECT_SPRITES, BUILDING_CACHE
    EFFECT_CACHE, preloadSpriteSet, HANOK_SPRITES, HANOK_CACHE, spriteWarmDone, warmupEnemyTextures
    TILE_ATLAS, TOTEM_SPRITES, TOWN_PLAZA, TOWN_PANO, FIELD_PANO, UI_INK
-   IMG_CACHE, ensureFieldPano, ensureTownPlaza, V39_ATLAS_W, V39_ATLAS, V39_META, V58_ATLAS_W, V58_ATLAS
-   V58_META, V58_LIGHT_COLORS, V58_LIGHT_STAMPS, v58LightStamp, v58LightPhase, v58BlitLight
-   drawV58Lights, drawV58LightMarkers
+   IMG_CACHE, ensureFieldPano, ensureTownPlaza, ensureTileAtlas, ensureEditorAssets, V39_ATLAS_W, V39_ATLAS, V39_META
+   V58_ATLAS_W, V58_ATLAS, V58_META, V58_LIGHT_COLORS, V58_LIGHT_STAMPS, v58LightStamp, v58LightPhase, v58BlitLight
+   drawV58Lights, drawV58LightMarkers, ZONE_FADE, zonePanoReady, zoneFadeTo, zoneFadeTick, drawZoneFade
+   prefetchNextFieldPano
    ------------------------------------ */
     const EMBEDDED_SPRITES = {
       // [v58.5] 강찬 — 사용자가 새로 보낸 16장 풀세트(대기·걷기·달리기 좌우 / 점프 / 점프 발차기 /
@@ -27,7 +28,7 @@
       //   줄: 1 대기 · 2 걷기 · 3 달리기 · 4 점프 · 5 점프 발차기 · 6 공격1(발도 횡베기)
       //       7 공격2(내려치기) · 8 공격3(회전 하이킥) · 9 피격·날아가 넘어짐·기상
       kangchan: {
-        src: "assets/sprites/kangchan.webp?v=63.5",
+        src: "assets/sprites/kangchan.webp?v=63.6",
         cols: 8,
         rows: 9,
         frameW: 186,
@@ -77,7 +78,7 @@
       //   — 달리기 망토가 뒤로 109px 까지 뻗어 150 셀에서 오른쪽이 잘리던 것도 함께 해결.
       //   줄: 1 대기(5) · 2 걷기(5) · 3 달리기(8). 발 오가는 중심 = player.x.
       kangchan_l: {
-        src: "assets/sprites/kangchan_l.webp?v=63.5",
+        src: "assets/sprites/kangchan_l.webp?v=63.6",
         cols: 8,
         rows: 3,
         frameW: 186,
@@ -96,7 +97,7 @@
       },
       // [v58.5] 강찬 주문·스킬 시전 — 새 4프레임 주문 시트(이기어검술 시전에도 같은 그림)
       kangchan_cast: {
-        src: "assets/sprites/kangchan_cast.webp?v=63.5",
+        src: "assets/sprites/kangchan_cast.webp?v=63.6",
         cols: 4,
         rows: 1,
         frameW: 132,
@@ -120,7 +121,7 @@
       //   보라 배경은 B-G 색조로 누끼(반투명 황금 검기를 마젠타로 굳히지 않는다), 우하단 별은 제거.
       //   서 있는 몸 높이 104px(강찬 104~110 과 동일 인물 크기). 발바닥 y=138(offsetY 2).
       saeryeong: {
-        src: "assets/sprites/saeryeong.webp?v=63.5",
+        src: "assets/sprites/saeryeong.webp?v=63.6",
         cols: 8,
         rows: 7,
         frameW: 208,
@@ -161,7 +162,7 @@
       // [v58.9] 새령 왼쪽 전용 — 원본(왼쪽 보기) 그대로. 대기·걷기·달리기만.
       //   나머지 모션은 오른쪽 시트를 뒤집어 쓴다(그림이 대칭이라 이질감 없음).
       saeryeong_l: {
-        src: "assets/sprites/saeryeong_l.webp?v=63.5",
+        src: "assets/sprites/saeryeong_l.webp?v=63.6",
         cols: 8,
         rows: 3,
         frameW: 208,
@@ -182,7 +183,7 @@
       //   0 서기 · 1 돌진 · 2 베며 돌진 · 3 그림자 돌진 · 4 착지 · 5 마무리 자세.
       //   발끝 y=158(offsetY 2) · 몸 높이 104px(서기 시트와 같은 인물 크기), 오른쪽 보기.
       kc_dodge: {
-        src: "assets/sprites/kc_dodge.webp?v=63.5",
+        src: "assets/sprites/kc_dodge.webp?v=63.6",
         cols: 3,
         rows: 2,
         frameW: 208,
@@ -200,7 +201,7 @@
       },
       // [v63.1] 🌀 새령 회피 — 2×3 6컷 시트(124851). 같은 규격(발끝 158 · 몸 104px).
       sr_dodge: {
-        src: "assets/sprites/sr_dodge.webp?v=63.5",
+        src: "assets/sprites/sr_dodge.webp?v=63.6",
         cols: 3,
         rows: 2,
         frameW: 208,
@@ -220,7 +221,7 @@
         // [v63.0] 👹 두목 산적 — 걷기 MP4(124892) 8컷 (옛 낫 산적 자리)
         // [v63.1] 공격 4컷(8~11)을 사용자가 새로 보낸 고화질 시트(124903)로 교체 —
         //   보라 크로마키 누끼 · 오른쪽 아래 ✦ 제거 · 발끝 y=155/몸 높이 100px 로 걷기와 일치.
-        src: "assets/sprites/bandit_boss.webp?v=63.5",
+        src: "assets/sprites/bandit_boss.webp?v=63.6",
         cols: 8,
         rows: 2,
         frameW: 160,
@@ -240,7 +241,7 @@
       },
       bandit_bow: {
         // [v63.0] 🏹 활 산적 — 걷기 MP4(124887) 8컷 + 공격 4컷 + 화살(15번 칸, 옛 화살 그림 그대로)
-        src: "assets/sprites/bandit_bow.webp?v=63.5",
+        src: "assets/sprites/bandit_bow.webp?v=63.6",
         cols: 8,
         rows: 2,
         frameW: 160,
@@ -263,7 +264,7 @@
       },
       bandit_axe: {
         // [v63.0] 🪓 도끼 산적 — 걷기 MP4(124890) 8컷 + 공격 4컷. (옛 몽둥이 산적 자리)
-        src: "assets/sprites/bandit_axe.webp?v=63.5",
+        src: "assets/sprites/bandit_axe.webp?v=63.6",
         cols: 8,
         rows: 2,
         frameW: 160,
@@ -289,7 +290,7 @@
       // ═══════════════════════════════════════════════════════════════════
       // 다과상 든 주모 월향 — 124822 1행 2열
       folk_jumo: {
-        src: "assets/sprites/folk_jumo.webp?v=63.5",
+        src: "assets/sprites/folk_jumo.webp?v=63.6",
         cols: 1,
         rows: 1,
         frameW: 140,
@@ -302,7 +303,7 @@
       },
       // 쪽진머리 약통 가방 의녀 소연 — 124823 4행 3열
       folk_medic: {
-        src: "assets/sprites/folk_medic.webp?v=63.5",
+        src: "assets/sprites/folk_medic.webp?v=63.6",
         cols: 1,
         rows: 1,
         frameW: 113,
@@ -315,7 +316,7 @@
       },
       // 꽃 든 여자아이 돌개 — 124822 2행 4열
       folk_kid: {
-        src: "assets/sprites/folk_kid.webp?v=63.5",
+        src: "assets/sprites/folk_kid.webp?v=63.6",
         cols: 1,
         rows: 1,
         frameW: 109,
@@ -328,7 +329,7 @@
       },
       // 망치 든 대장장이 철산 — 124822 1행 3열
       folk_smith: {
-        src: "assets/sprites/folk_smith.webp?v=63.5",
+        src: "assets/sprites/folk_smith.webp?v=63.6",
         cols: 1,
         rows: 1,
         frameW: 147,
@@ -341,7 +342,7 @@
       },
       // 창 든 포졸 억쇠 — 124822 2행 1열
       folk_guard2: {
-        src: "assets/sprites/folk_guard2.webp?v=63.5",
+        src: "assets/sprites/folk_guard2.webp?v=63.6",
         cols: 1,
         rows: 1,
         frameW: 155,
@@ -354,7 +355,7 @@
       },
       // 검 찬 무사 백운 — 124823 3행 4열
       folk_master: {
-        src: "assets/sprites/folk_master.webp?v=63.5",
+        src: "assets/sprites/folk_master.webp?v=63.6",
         cols: 1,
         rows: 1,
         frameW: 166,
@@ -367,7 +368,7 @@
       },
       // 갓 쓴 어르신 이장 만석 — 124822 1행 1열
       folk_quest: {
-        src: "assets/sprites/folk_quest.webp?v=63.5",
+        src: "assets/sprites/folk_quest.webp?v=63.6",
         cols: 1,
         rows: 1,
         frameW: 136,
@@ -380,7 +381,7 @@
       },
       // 전립 쓴 포도대장 말복 — 124823 2행 2열
       folk_guard1: {
-        src: "assets/sprites/folk_guard1.webp?v=63.5",
+        src: "assets/sprites/folk_guard1.webp?v=63.6",
         cols: 1,
         rows: 1,
         frameW: 160,
@@ -396,7 +397,7 @@
         // [v63.0] 🗡️ 검 산적 — 사용자가 보낸 걷기 MP4(124889) 8컷 + 같은 세트 공격 시트 4컷.
         //   보라 배경을 알파·스필 제거로 누끼했고, 발끝 y=155 · 몸 높이 100px 로 기존 산적 덩치에 맞췄다.
         //   12 대기 / 13 피격 / 14 쓰러짐(회전은 drawEnemy 의 banditFall 이 맡는다).
-        src: "assets/sprites/bandit_sword.webp?v=63.5",
+        src: "assets/sprites/bandit_sword.webp?v=63.6",
         cols: 8,
         rows: 2,
         frameW: 160,
@@ -416,7 +417,7 @@
       },
       // [v28] 악귀 4종 + 산신 호랑이 (Walk 4 · Normal 4 · Special 5 / 호랑이 4행)
       mangja: {
-        src: "assets/sprites/mangja.webp?v=63.5",
+        src: "assets/sprites/mangja.webp?v=63.6",
         cols: 5,
         rows: 3,
         frameW: 144,
@@ -436,7 +437,7 @@
         }
       },
       cheonyeo: {
-        src: "assets/sprites/cheonyeo.webp?v=63.5",
+        src: "assets/sprites/cheonyeo.webp?v=63.6",
         cols: 5,
         rows: 3,
         frameW: 162,
@@ -456,7 +457,7 @@
         }
       },
       imugi: {
-        src: "assets/sprites/imugi.webp?v=63.5",
+        src: "assets/sprites/imugi.webp?v=63.6",
         cols: 5,
         rows: 3,
         frameW: 259,
@@ -476,7 +477,7 @@
         }
       },
       geoshin: {
-        src: "assets/sprites/geoshin.webp?v=63.5",
+        src: "assets/sprites/geoshin.webp?v=63.6",
         cols: 5,
         rows: 3,
         frameW: 219,
@@ -498,7 +499,7 @@
       // [v45] 구미호 — 6열×2행(160×160). 1행 = 대기·이동, 2행 = 공격(부채 바람·여우구슬)
       //   시트는 꼬리가 오른쪽으로 부채처럼 펼쳐진 '왼쪽을 보는' 그림 — mirror 로 뒤집어 방향을 맞춘다.
       gumiho: {
-        src: "assets/sprites/gumiho.webp?v=63.5",
+        src: "assets/sprites/gumiho.webp?v=63.6",
         cols: 6,
         rows: 2,
         frameW: 160,
@@ -524,7 +525,7 @@
         // [v63.0] 👺 도깨비 N1 — 걷기 4컷 + 방망이 공격 4컷 + 특수(불붙은 방망이 내려찍기) 4컷.
         //   시트가 오른쪽을 보고 그려져 있어 gumiho 와 달리 mirror 없이 facing 을 그대로 쓴다.
         //   1행 = 걷기(0~3) · 공격(4~7) / 2행 = 특수(8~11). 대기 0 · 피격 4 · 쓰러짐 2.
-        src: "assets/sprites/dokkaebi.webp?v=63.5",
+        src: "assets/sprites/dokkaebi.webp?v=63.6",
         cols: 6,
         rows: 2,
         frameW: 160,
@@ -544,7 +545,7 @@
         }
       },
       sanshin_tiger: {
-        src: "assets/sprites/sanshin_tiger.webp?v=63.5",
+        src: "assets/sprites/sanshin_tiger.webp?v=63.6",
         cols: 5,
         rows: 4,
         frameW: 221,
@@ -649,14 +650,14 @@
         // [v31] 폐허 마을 건물 8채 — v29에서 쓰던 고정 스프라이트 그대로.
     //   프레임이 1장뿐이라 건물이 1px도 흔들리지 않고, 모바일에서 프레임 교체 비용도 0.
     const BUILDING_SPRITES = {
-      house_thatch: { label: "민가 초가집", src: "assets/sprites/buildings/house_thatch.webp?v=63.5", frames: 1, frameW: 420, frameH: 258, bottomPad: 3 },
-      blacksmith: { label: "무구공방(대장간)", src: "assets/sprites/buildings/blacksmith.webp?v=63.5", frames: 1, frameW: 420, frameH: 258, bottomPad: 3 },
-      tavern: { label: "주막", src: "assets/sprites/buildings/tavern.webp?v=63.5", frames: 1, frameW: 420, frameH: 265, bottomPad: 3 },
-      house_derelict: { label: "폐허 초가집", src: "assets/sprites/buildings/house_derelict.webp?v=63.5", frames: 1, frameW: 420, frameH: 229, bottomPad: 3 },
-      clinic: { label: "의원", src: "assets/sprites/buildings/clinic.webp?v=63.5", frames: 1, frameW: 420, frameH: 260, bottomPad: 3 },
-      office: { label: "포도청/관아", src: "assets/sprites/buildings/office.webp?v=63.5", frames: 1, frameW: 420, frameH: 245, bottomPad: 2 },
-      yangban: { label: "양반 기와집", src: "assets/sprites/buildings/yangban.webp?v=63.5", frames: 1, frameW: 420, frameH: 245, bottomPad: 3 },
-      shrine: { label: "신당/감시초소", src: "assets/sprites/buildings/shrine.webp?v=63.5", frames: 1, frameW: 420, frameH: 265, bottomPad: 3 }
+      house_thatch: { label: "민가 초가집", src: "assets/sprites/buildings/house_thatch.webp?v=63.6", frames: 1, frameW: 420, frameH: 258, bottomPad: 3 },
+      blacksmith: { label: "무구공방(대장간)", src: "assets/sprites/buildings/blacksmith.webp?v=63.6", frames: 1, frameW: 420, frameH: 258, bottomPad: 3 },
+      tavern: { label: "주막", src: "assets/sprites/buildings/tavern.webp?v=63.6", frames: 1, frameW: 420, frameH: 265, bottomPad: 3 },
+      house_derelict: { label: "폐허 초가집", src: "assets/sprites/buildings/house_derelict.webp?v=63.6", frames: 1, frameW: 420, frameH: 229, bottomPad: 3 },
+      clinic: { label: "의원", src: "assets/sprites/buildings/clinic.webp?v=63.6", frames: 1, frameW: 420, frameH: 260, bottomPad: 3 },
+      office: { label: "포도청/관아", src: "assets/sprites/buildings/office.webp?v=63.6", frames: 1, frameW: 420, frameH: 245, bottomPad: 2 },
+      yangban: { label: "양반 기와집", src: "assets/sprites/buildings/yangban.webp?v=63.6", frames: 1, frameW: 420, frameH: 245, bottomPad: 3 },
+      shrine: { label: "신당/감시초소", src: "assets/sprites/buildings/shrine.webp?v=63.6", frames: 1, frameW: 420, frameH: 265, bottomPad: 3 }
     };
 
     // =========================================================================
@@ -664,11 +665,11 @@
     //   layer:"back" = 캐릭터 뒤(몸을 가리지 않음) / front = 전방 타격 지점
     // =========================================================================
     const EFFECT_SPRITES = {
-      slashArc: { variants: true, src: "assets/sprites/fx/slashArc.webp?v=63.5", cols: 6, frameW: 233.5, frameH: 240, layer: "front", base: 0.62, glow: true, shadow: false },
-      spiralBurst: { src: "assets/sprites/fx/spiralBurst.webp?v=63.5", cols: 6, frameW: 235.33, frameH: 240, layer: "back", base: 0.56, glow: true, shadow: false, back: [0, 1, 2, 3] },
-      darkQi: { src: "assets/sprites/fx/darkQi.webp?v=63.5", cols: 6, frameW: 240.0, frameH: 238, layer: "front", base: 0.7, glow: true, shadow: false },
-      sacredSeal: { src: "assets/sprites/fx/sacredSeal.webp?v=63.5", cols: 6, frameW: 234.5, frameH: 240, layer: "back", base: 0.56, glow: true, shadow: false, back: [0, 1, 4, 5] },
-      impact: { src: "assets/sprites/fx/impact.webp?v=63.5", cols: 6, frameW: 240.0, frameH: 221, layer: "front", base: 0.52, glow: false, shadow: true },
+      slashArc: { variants: true, src: "assets/sprites/fx/slashArc.webp?v=63.6", cols: 6, frameW: 233.5, frameH: 240, layer: "front", base: 0.62, glow: true, shadow: false },
+      spiralBurst: { src: "assets/sprites/fx/spiralBurst.webp?v=63.6", cols: 6, frameW: 235.33, frameH: 240, layer: "back", base: 0.56, glow: true, shadow: false, back: [0, 1, 2, 3] },
+      darkQi: { src: "assets/sprites/fx/darkQi.webp?v=63.6", cols: 6, frameW: 240.0, frameH: 238, layer: "front", base: 0.7, glow: true, shadow: false },
+      sacredSeal: { src: "assets/sprites/fx/sacredSeal.webp?v=63.6", cols: 6, frameW: 234.5, frameH: 240, layer: "back", base: 0.56, glow: true, shadow: false, back: [0, 1, 4, 5] },
+      impact: { src: "assets/sprites/fx/impact.webp?v=63.6", cols: 6, frameW: 240.0, frameH: 221, layer: "front", base: 0.52, glow: false, shadow: true },
     };
 
     const BUILDING_CACHE = {};
@@ -716,16 +717,15 @@
     //   창호지/회벽과 검은 외곽선은 그대로 보존). 표시 크기의 1.5배 해상도로 담았다.
     // =========================================================================
     const HANOK_SPRITES = {
-      hanok_main: { label: "강찬 집 본채", src: "assets/sprites/hanok/hanok_main.webp?v=63.5", frames: 1, frameW: 570, frameH: 397, bottomPad: 0 },
-      hanok_annex: { label: "강찬 집 별채", src: "assets/sprites/hanok/hanok_annex.webp?v=63.5", frames: 1, frameW: 450, frameH: 369, bottomPad: 5 },
-      hanok_gate: { label: "강찬 집 대문", src: "assets/sprites/hanok/hanok_gate.webp?v=63.5", frames: 1, frameW: 495, frameH: 382, bottomPad: 5 },
-      hanok_thatch: { label: "초가집", src: "assets/sprites/hanok/hanok_thatch.webp?v=63.5", frames: 1, frameW: 510, frameH: 376, bottomPad: 4 },
-      hanok_l: { label: "ㄱ자 한옥", src: "assets/sprites/hanok/hanok_l.webp?v=63.5", frames: 1, frameW: 570, frameH: 420, bottomPad: 0 },
-      hanok_wallgate: { label: "돌담 중문", src: "assets/sprites/hanok/hanok_wallgate.webp?v=63.5", frames: 1, frameW: 480, frameH: 349, bottomPad: 5 }
+      hanok_main: { label: "강찬 집 본채", src: "assets/sprites/hanok/hanok_main.webp?v=63.6", frames: 1, frameW: 570, frameH: 397, bottomPad: 0 },
+      hanok_annex: { label: "강찬 집 별채", src: "assets/sprites/hanok/hanok_annex.webp?v=63.6", frames: 1, frameW: 450, frameH: 369, bottomPad: 5 },
+      hanok_gate: { label: "강찬 집 대문", src: "assets/sprites/hanok/hanok_gate.webp?v=63.6", frames: 1, frameW: 495, frameH: 382, bottomPad: 5 },
+      hanok_thatch: { label: "초가집", src: "assets/sprites/hanok/hanok_thatch.webp?v=63.6", frames: 1, frameW: 510, frameH: 376, bottomPad: 4 },
+      hanok_l: { label: "ㄱ자 한옥", src: "assets/sprites/hanok/hanok_l.webp?v=63.6", frames: 1, frameW: 570, frameH: 420, bottomPad: 0 },
+      hanok_wallgate: { label: "돌담 중문", src: "assets/sprites/hanok/hanok_wallgate.webp?v=63.6", frames: 1, frameW: 480, frameH: 349, bottomPad: 5 }
     };
     const HANOK_CACHE = {};
-    preloadSpriteSet(BUILDING_SPRITES, BUILDING_CACHE);
-    preloadSpriteSet(HANOK_SPRITES, HANOK_CACHE);
+    // [v63.6] 🧹 건물·한옥 스프라이트는 부팅 프리로드에서 뺐다 (아래 ensureEditorAssets 참고).
     preloadSpriteSet(EFFECT_SPRITES, EFFECT_CACHE);
 
     // [v32] 시작 화면에서 몹 프레임을 실제 게임 캔버스에 한 번 그려 GPU 텍스처까지 올려 둔다.
@@ -763,21 +763,21 @@
     // [v30] 마을 맵타일 36종 + 잔해 + 길목 프롭, 탁기 조형물 10종 × 4프레임
     // =========================================================================
     const TILE_ATLAS = {
-      tiles: { src: "assets/bg/tiles/tiles.webp?v=63.5" },
-      debris: { src: "assets/bg/tiles/debris.webp?v=63.5" },
-      props: { src: "assets/bg/tiles/props.webp?v=63.5" },
+      tiles: { src: "assets/bg/tiles/tiles.webp?v=63.6" },
+      debris: { src: "assets/bg/tiles/debris.webp?v=63.6" },
+      props: { src: "assets/bg/tiles/props.webp?v=63.6" },
     };
     const TOTEM_SPRITES = {
-      src: "assets/bg/totems.webp?v=63.5",     // 4열 × 10행
+      src: "assets/bg/totems.webp?v=63.6",     // 4열 × 10행
     };
     // [v57] 마을 광장 돌길 바닥 — 사용자가 보낸 그림(2720×1530)에서 우하단 별 워터마크를
     //   주변 풀·돌 패턴으로 인페인팅해 지우고, 마을 이동 영역 비율(3200×1228)에 맞춰
     //   세로만 잘라(2720×1044) 다시 구운 WebP. 가로/세로 같은 1.176배로 깔린다.
-    const TOWN_PLAZA = { plaza: { src: "assets/bg/plaza.webp?v=63.5" } };
+    const TOWN_PLAZA = { plaza: { src: "assets/bg/plaza.webp?v=63.6" } };
     // [v60.0] 🏘️ 마을 통 파노라마 — 사용자가 보낸 마을 한 장(2048×683)의 보라 크로마키 하늘만
     //   정밀 누끼(언프리멀티플라이 + 마젠타 스필 제거 → 프린지 0)하고 WebP 알파로 구웠다.
     //   기와·나뭇가지·초롱 불빛·돌바닥이 그대로 살아나고, 하늘 자리로는 밤하늘 원경이 비친다.
-    const TOWN_PANO = { pano: { src: "assets/bg/town_pano.webp?v=63.5" } };
+    const TOWN_PANO = { pano: { src: "assets/bg/town_pano.webp?v=63.6" } };
     // =========================================================================
     // [v62.0] 🏞️ 5단계 필드 파노라마 — 사용자가 보낸 2048×683 밤 풍경 5장.
     //   · 야외 4단계(마을 외곽 → 산 초입 → 산 중간 → 산 정상)는 보라 크로마키 하늘만
@@ -787,17 +787,24 @@
     //   · 세로는 1.2695배(마을과 같은 배율) — 바닥 끝이 화면 하단(576)에 딱 닿는다.
     // =========================================================================
     const FIELD_PANO = {
-      out:  { src: "assets/bg/field_out.webp?v=63.5" },
-      ent:  { src: "assets/bg/field_ent.webp?v=63.5" },
-      mid:  { src: "assets/bg/field_mid.webp?v=63.5" },
-      top:  { src: "assets/bg/field_top.webp?v=63.5" },
-      cave: { src: "assets/bg/field_cave.webp?v=63.5" },
-      cave2: { src: "assets/bg/field_cave2.webp?v=63.5" }
+      out:  { src: "assets/bg/field_out.webp?v=63.6" },
+      ent:  { src: "assets/bg/field_ent.webp?v=63.6" },
+      mid:  { src: "assets/bg/field_mid.webp?v=63.6" },
+      top:  { src: "assets/bg/field_top.webp?v=63.6" },
+      cave: { src: "assets/bg/field_cave.webp?v=63.6" },
+      cave2: { src: "assets/bg/field_cave2.webp?v=63.6" }
     };
     // [v63.1] 🖌️ 먹물 붓터치 — 콤보 표시 배경(초록 크로마키를 알파로 누끼, 320px WebP)
-    const UI_INK = { ink: { src: "assets/ui/ink.webp?v=63.5" } };
+    const UI_INK = { ink: { src: "assets/ui/ink.webp?v=63.6" } };
     const IMG_CACHE = {};
-    preloadSpriteSet(TILE_ATLAS, IMG_CACHE);
+    // [v63.6] 🧹 마을 바닥 타일 아틀라스(tiles·debris·props)도 부팅 프리로드에서 뺐다.
+    //   일반 플레이에서는 마을 통 파노라마가 지면을 전부 덮어 이 타일을 한 장도 안 쓴다.
+    //   쓰이는 곳은 딱 둘 — 파노라마가 못 떠서 옛 지면을 구울 때(ensureTownGround)와
+    //   에디터에서 깐 '타일 프롭'(IMG_CACHE.props). 그 순간에만 아래 ensureTileAtlas 가 받는다.
+    function ensureTileAtlas() {
+      if (!IMG_CACHE.tiles) preloadSpriteSet(TILE_ATLAS, IMG_CACHE);
+      return IMG_CACHE.tiles || null;
+    }
     preloadSpriteSet(UI_INK, IMG_CACHE);
     preloadSpriteSet(TOWN_PANO, IMG_CACHE);
     preloadSpriteSet({ totems: TOTEM_SPRITES }, IMG_CACHE);
@@ -824,8 +831,12 @@
     //   시트 8장(신규 5 + 밤 마을 3)을 칸별로 정밀 크롭 → 흰 배경 투명화 → 아틀라스
     //   ※ 달이 그려진 나무(밤 소나무·밤 고목)는 제외, 바닥 사각 타일은 불투명 유지
     // =========================================================================
+    // [v63.6] 🧹 V39 아틀라스(0.84MB · 디코드 10.5MB)는 이제 부팅 프리로드가 아니다.
+    //   일반 플레이(props 빈 배열 · 기본 꾸미기 OFF)는 이 그림을 쓰지 않고,
+    //   에디터를 열 때나 저장된 직접 배치(customMaps)가 있는 구역에 들어설 때만 필요하다.
+    //   → ensureEditorAssets() 가 그 순간에 1회 받는다.
     const V39_ATLAS_W = 1024, V39_ATLAS_H = 2560;
-    const V39_ATLAS = { src: "assets/atlas/v39_atlas.webp?v=63.5" };
+    const V39_ATLAS = { src: "assets/atlas/v39_atlas.webp?v=63.6" };
     const V39_META = {
       bridge_front: { label: "정면 나무다리", cat: "creek", tile: false, w: 190, h: 108, ax: 806, ay: 2327 },
       wall_tile_front: { label: "정면 기와 돌담", cat: "village", tile: false, w: 190, h: 117, ax: 614, ay: 2327 },
@@ -894,7 +905,7 @@
       firefly_water_night: { label: "밤 반딧불이 물가", cat: "creek", tile: false, w: 227, h: 201, ax: 2, ay: 1207 },
       night_creek_tile: { label: "밤 개울(사각)", cat: "creek", tile: true, w: 233, h: 246, ax: 2, ay: 295 }
     };
-    preloadSpriteSet({ v39: V39_ATLAS }, IMG_CACHE);
+    // [v63.6] ↓ 여기서는 부팅 프리로드를 하지 않는다 (ensureEditorAssets 가 필요할 때 1회)
     // =========================================================================
     // [v58] 한옥·돌담·장승·대장간·훈련소·관아 38종 내장 아틀라스 (WebP 0.59MB)
     //   시트 8장(마젠타 크로마키 6 + 회색 배경 2)을 칸별로 정밀 누끼 → 알파 bbox 크롭
@@ -903,7 +914,7 @@
     //   → 같은 배율(최대 0.42)로 줄여 1024 폭 아틀라스에 선반 패킹 (팔레트 썸네일 = 같은 그림)
     // =========================================================================
     const V58_ATLAS_W = 1024, V58_ATLAS_H = 2332;
-    const V58_ATLAS = { src: "assets/atlas/v58_atlas.webp?v=63.5" };
+    const V58_ATLAS = { src: "assets/atlas/v58_atlas.webp?v=63.6" };
     const V58_META = {
       tavern_l: { label: "주막(좌향)", cat: "hanok", tile: false, w: 461, h: 330, ax: 4, ay: 4, sheet: "v58",
         lights: [{ x: 0.875, y: 0.44, r: 0.3, c: "red", a: 0.44 }, { x: 0.145, y: 0.8, r: 0.42, c: "fire", a: 0.44 }] },
@@ -957,8 +968,84 @@
       light_ghost: { label: "💙 도깨비불", cat: "light", tile: false, lightOnly: true, icon: "💙", w: 160, h: 160,
         lights: [{ x: 0.5, y: 0.5, r: 0.9, c: "blue", a: 0.52 }, { x: 0.5, y: 0.5, r: 0.34, c: "ghost", a: 0.40 }] }
     };
-    preloadSpriteSet({ v58: V58_ATLAS }, IMG_CACHE);
-
+    // [v63.6] ↓ 여기서는 부팅 프리로드를 하지 않는다 (ensureEditorAssets 가 필요할 때 1회)
+    // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+    // [v63.6] 🛠️ 에디터·구건물 에셋 지연 로드 (부팅 메모리 −약 28MB)
+    //   전수 확인 결과 일반 플레이에서는 아래 네 벌을 쓰지 않는다:
+    //   · V39_ATLAS(64종 자연·길·마을소품) / V58_ATLAS(38종 한옥·돌담·장승)
+    //     → drawCustomMapLayer·drawDecorItem 이 쓰지만, enterZone 이 props=[] 로 비우고
+    //       buildZoneDecor 는 필드 파노라마가 있으면 즉시 return 하므로 배치가 빈 채로 돈다.
+    //   · BUILDING_SPRITES(폐허 건물 8채) / HANOK_SPRITES(한옥 6채) → drawProp 의 p.sprite 분기 전용
+    //   예외: 사용자가 에디터로 직접 깐 배치(customMaps, localStorage)는 일반 플레이에도 그대로 보여야
+    //   한다 — 그 구역에 들어설 때(zoneCustom.length > 0) refreshZoneCustom 이 이 함수를 부른다.
+    //   → 일반 플레이 에셋은 깨지지 않고, 배치가 없는 대부분의 유저는 한 장도 받지 않는다.
+    // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+    function ensureEditorAssets() {
+      if (!IMG_CACHE.v39) preloadSpriteSet({ v39: V39_ATLAS }, IMG_CACHE);
+      if (!IMG_CACHE.v58) preloadSpriteSet({ v58: V58_ATLAS }, IMG_CACHE);
+      if (!Object.keys(BUILDING_CACHE).length) preloadSpriteSet(BUILDING_SPRITES, BUILDING_CACHE);
+      if (!Object.keys(HANOK_CACHE).length) preloadSpriteSet(HANOK_SPRITES, HANOK_CACHE);
+      return { v39: !!(IMG_CACHE.v39 && IMG_CACHE.v39.ready), v58: !!(IMG_CACHE.v58 && IMG_CACHE.v58.ready) };
+    }
+    // ＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝＝
+    // [v63.6] 🎬 막 전환 암전 — 지연 로드한 배경이 도착하기 전, 폴백 바닥·야외 하늘이
+    //   한 프레임 "팝" 하고 비치던 것을 막는다. 구역이 바뀌면 암전으로 덮고,
+    //   대상 배경이 준비되면(또는 2.6초 타임아웃 — 무한 암전 방지) 0.42초 동안 걷어 올린다.
+    //   암전 중에도 그리기는 계속 돌기 때문에 ensureFieldPano 의 지연 로드가 바로 시작된다.
+    // ＝＝＝＝＝＝＝＝＝＝＝＝＝════════════════════════════════════════════
+    const ZONE_FADE = { phase: "none", a: 0, key: null, wait: 0, out: 0, timeout: 2.6, dur: 0.42, held: 0 };
+    function zonePanoReady(key) {
+      if (!key) return true;
+      const e = IMG_CACHE[key];
+      return !!(e && e.ready && e.img);
+    }
+    function zoneFadeTo(key) {
+      ZONE_FADE.key = key || null;
+      ZONE_FADE.phase = "hold";
+      ZONE_FADE.a = 1;
+      ZONE_FADE.wait = 0;
+      ZONE_FADE.out = 0;
+      ZONE_FADE.held = 0;
+      return ZONE_FADE;
+    }
+    function zoneFadeTick(dt) {
+      if (ZONE_FADE.phase === "none") return;
+      if (ZONE_FADE.phase === "hold") {
+        ZONE_FADE.wait += dt;
+        const e = ZONE_FADE.key ? IMG_CACHE[ZONE_FADE.key] : null;
+        const err = !!(e && e.error);
+        if (zonePanoReady(ZONE_FADE.key) || err || ZONE_FADE.wait >= ZONE_FADE.timeout) {
+          ZONE_FADE.phase = "out";
+          ZONE_FADE.out = 0;
+          ZONE_FADE.held = +ZONE_FADE.wait.toFixed(2);
+          prefetchNextFieldPano();     // 암전이 끝난 뒤 인접 다음 막 배경 1장만 미리 받는다
+        }
+        return;
+      }
+      ZONE_FADE.out += dt;
+      const k = Math.min(1, ZONE_FADE.out / ZONE_FADE.dur);
+      ZONE_FADE.a = 1 - k;
+      if (k >= 1) { ZONE_FADE.phase = "none"; ZONE_FADE.a = 0; }
+    }
+    function drawZoneFade() {
+      if (ZONE_FADE.phase === "none" || ZONE_FADE.a <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = ZONE_FADE.a;
+      ctx.fillStyle = "#07080d";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
+    }
+    // 구역을 옮길 때마다 '바로 이어지는 다음 막' 파노라마 한 장만 미리 받는다 (전체 일괄 프리로드 금지).
+    //   다음 막 계산은 world.js 의 doStageTotal·fieldPanoKeyFor 를 그대로 쓴다(둘 다 실행 시점에 존재).
+    function prefetchNextFieldPano() {
+      if (typeof state === "undefined" || !state || state.zoneType !== "stage") return null;
+      const nextSt = (state.stageIndex | 0) + 1;
+      if (nextSt >= doStageTotal(state.doIndex)) return null;
+      const k = fieldPanoKeyFor(nextSt);
+      if (!k || k === fieldPanoKeyFor()) return null;
+      if (!IMG_CACHE[k]) ensureFieldPano(k);
+      return k;
+    }
     // ── [v58] 불빛 광원 ───────────────────────────────────────────────────
     //   성능 규칙: 매 프레임 radialGradient를 만들지 않는다.
     //   색깔별 광원 스탬프(192×192)를 처음 한 번만 오프스크린 캔버스에 구워 두고,

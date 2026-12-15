@@ -2,12 +2,35 @@
 
 > 이 문서는 피클·제미나이·챗GPT 등 **여러 AI와 사람이 같은 저장소를 함께 고칠 때 지키는 공용 규칙**이다.
 > 코드를 고치기 전에 이 문서를 끝까지 읽고, 고친 뒤에는 아래 「검수 체크리스트」를 그대로 밟는다.
-> 기준 판: **`[v63.5]`**(2026-12-15). v63.4 무빌드 분리 구조 위에 **1차 메모리·오버드로우 정리**만 얹은 판이다
-> (기능·조작·저장 형식 변화 없음). 바뀐 것은 아래 「v63.5 변경 요약」 참고.
+> 기준 판: **`[v63.6]`**(2026-12-15). v63.5 위에 **동굴 하늘 차단 · 막 전환 암전 · 에디터/레거시 에셋 지연 로드**를
+> 얹은 판이다 (기능·조작·저장 형식 변화 없음). 바뀐 것은 아래 「v63.6 변경 요약」 참고.
 
 ---
 
-## 0-1. v63.5 변경 요약 (2026-12-15)
+## 0-1. v63.6 변경 요약 (2026-12-15)
+
+사용자 지적 3건(동굴에 하늘·달이 보임 / 막 넘어갈 때 배경이 팝 하고 등장 / 첫 로딩이 무김)을 한 판에 고친 판.
+게임 규칙·좌표·저장 형식은 손대지 않았다.
+
+| 항목 | v63.5 | v63.6 |
+|---|---|---|
+| 동굴 판정 | `fieldPanoReady && (key==='cave'\|'cave2')` — 그림 로딩 중면 false | **구역 키로만** 판정 — 로딩과 무관 |
+| 동굴 상단 하늘 그라디언트 | 동굴 분기 없이 매 프레임 그림 | 동굴은 칠하지 않고 **암부 단색 `#0b0c12`** 만 |
+| 동굴 원경(`drawVistaBand`)·산맥 실루엣·지평선 안개 | 로딩 중 노출 | 동굴에서는 **아예 실행 안 함** (1프레임도 없음) |
+| 동굴 바닥 폴백 | 계절 바닥색(야외색) | 파노라마 오기 전에도 **암부 단색** |
+| 막 전환 | 암전 없음 — 폴백 바닥·하늘이 그대로 보임(팝인) | **암전 대기** → 배경 준비되면 0.42초 페이드 인 (`ZONE_FADE`) |
+| 암전 타임아웃 | — | **2.6초** 폴백(무한 암전 방지), 로드 실패(`error`)면 즉시 해제 |
+| 인접 다음 막 배경 | — | 암전이 끝날 때 **다음 막 파노라마 1장만** 선로드(`prefetchNextFieldPano`) |
+| `V39_ATLAS`(10.0MB)·`V58_ATLAS`(9.1MB) | 부팅 프리로드 | **지연** — 에디터 진입/저장 배치가 있는 구역에서만 |
+| `BUILDING_SPRITES`(3.2MB)·`HANOK_SPRITES`(4.4MB) | 부팅 프리로드 | **지연** (같은 시점) |
+| `TILE_ATLAS` tiles·debris·props(7.0MB) | 부팅 프리로드 | **지연** — 마을 파노라마 실패로 옛 지면을 구울 때만 |
+| 제목 화면 마을 지면 굽기 | 캔버스 뒤에서 굽기(타일 7MB 요청) | **생략** — 타이틀 그림이 캔버스를 덮는다 |
+| 부팅 디코드 이미지 | **51.2MB** | **17.4MB** (−33.8MB) |
+| 부팅 전송량(로컬 실측) | 9.28MB / 93요청 | **6.93MB / 74요청** |
+
+---
+
+## 0-2. 이전 판(v63.5) 변경 요약 (2026-12-15)
 
 첫 번째 안전 정리 — 그림을 미리 다 받아 두던 것을 '그 구역에 들어설 때'로 미루고, 파노라마가 이미 덮는
 지면·원경 채우기를 건너뛴 판. 게임 규칙·좌표·저장은 손대지 않았다.
@@ -30,14 +53,14 @@
 
 이 저장소는 **ES 모듈이 아니다.**  빌드 도구도 없다.
 
-- `index.html` 이 `<script src="js/….js?v=63.5"></script>` 를 **위에서 아래 순서대로** 불러온다.
+- `index.html` 이 `<script src="js/….js?v=63.6"></script>` 를 **위에서 아래 순서대로** 불러온다.
 - 각 파일은 **클래식 스크립트**(classic script)이므로, 파일 안에서 `function`·`const`·`let`·`var` 로 선언한 것은
   **전부 전역 스코프(전역 렉시컬 환경 + window)** 를 공유한다. 다른 js 파일에서 그대로 이름만 쓰면 된다.
 - 따라서 **`import` / `export` / `type="module"` 을 절대 쓰지 않는다.**  쓰는 순간 전역 공유가 깨져 게임이 죽는다.
 - `export`·`import`·`require`·번들러(webpack·vite·esbuild)·트랜스파일러·프레임워크(React·Vue·PixiJS 등) **도입 금지**.
   기술 스택은 **순수 HTML5 Canvas 2D + Vanilla JS** 로 고정한다.
 - 새 파일을 추가할 때는 ① `js/` 에 파일을 만들고 ② `index.html` 의 스크립트 목록에서 **의존 순서에 맞는 자리**에
-  `<script src="js/새파일.js?v=63.5"></script>` 를 넣는다. ③ 그 파일의 전역 이름이 다른 파일과 겹치면 안 된다.
+  `<script src="js/새파일.js?v=63.6"></script>` 를 넣는다. ③ 그 파일의 전역 이름이 다른 파일과 겹치면 안 된다.
 - **파일 간 함수 호이스팅은 없다.** 원본 단일 HTML에서는 뒤에 정의된 함수를 앞에서 불러도 됐지만,
   파일이 나뉜 지금은 **로드 시점에 즉시 실행되는 코드**가 뒤 파일의 함수를 부르면 `ReferenceError` 가 난다.
   (그래서 아래 3곳은 원본과 호출 위치를 옮겨 두었다 — `js/assets.js` 의 `preloadSpriteSet`,
@@ -56,7 +79,7 @@ chokgwi-yeon/
 └─ SPEC.md             이 문서
 ```
 
-- 에셋 경로는 **모두 `assets/…` 상대경로**이며, 뒤에 캐시 무효화용 `?v=63.5` 가 붙는다.
+- 에셋 경로는 **모두 `assets/…` 상대경로**이며, 뒤에 캐시 무효화용 `?v=63.6` 가 붙는다.
 - `css/style.css` 안의 `url()` 은 CSS 파일 위치 기준이므로 **`../assets/…`** 로 적는다.
 - 파일 이름은 **소문자·스네이크_case**로 통일한다. 대소문자를 틀리면 GitHub Pages(Linux)에서 404 가 난다
   — 윈도우에서는 열리던 파일이 배포 후 깨지는 가장 흔한 원인이다.
@@ -83,18 +106,18 @@ chokgwi-yeon/
 | 14 | `js/player.js` | 커맨드 무공 판정·키/터치 입력·이동·교대·기본 콤보·차지 | 922 | 69 |
 | 15 | `js/combat.js` | 타격 판정·피격·적 원거리 공격·적 특수기 | 403 | 8 |
 | 16 | `js/update.js` | 게임 상태 갱신 1스텝(update) — 적 AI·충돌·이벤트 진행 | 887 | 2 |
-| 17 | `js/background.js` | 계절 팔레트·바닥 타일·원경(파노라마)·지면·마을/필드 파노라마 | 674 | 38 |
-| 18 | `js/props.js` | 배경 구조물·포탈·폐가·소품·연기(ash)·월드 배경 조립 | 807 | 10 |
+| 17 | `js/background.js` | 계절 팔레트·바닥 타일·원경(파노라마)·지면·마을/필드 파노라마 | 677 | 38 |
+| 18 | `js/props.js` | 배경 구조물·포탈·폐가·소품·연기(ash)·월드 배경 조립 | 829 | 10 |
 | 19 | `js/render-world.js` | 봉인 호랑이·토템·NPC/주민/드롭 그리기·캐릭터 실루엣 | 544 | 17 |
-| 20 | `js/assets.js` | 에셋 레지스트리(스프라이트·배경·아틀라스)·프리로드(preloadSpriteSet)·지연 로드·광원 | 1088 | 34 |
+| 20 | `js/assets.js` | 에셋 레지스트리(스프라이트·배경·아틀라스)·프리로드(preloadSpriteSet)·지연 로드·막 전환 암전·광원 | 1175 | 42 |
 | 21 | `js/animation.js` | 모션 키·스킬 연출 정의(SKILL_MOTION/FX)·부드러운 애니 선택 | 214 | 12 |
 | 22 | `js/sprites.js` | 고화질(Lanczos) 프레임 굽기·캐릭터 시트 캐시·프레임 그리기 | 579 | 32 |
 | 23 | `js/render-player.js` | 원근(depth)·회피 잔상·플레이어 그리기 | 253 | 16 |
 | 24 | `js/render-enemy.js` | 적 스프라이트 그리기·적 탄막·검기/베기 이펙트 | 436 | 18 |
-| 25 | `js/draw.js` | 한 프레임 렌더 순서(draw) — 배경→구조물→캐릭터→HUD | 409 | 1 |
+| 25 | `js/draw.js` | 한 프레임 렌더 순서(draw) — 배경→구조물→캐릭터→HUD→암전 | 411 | 1 |
 | 26 | `js/prologue.js` | 프롤로그 컷신(5장면)·타이틀 화면·이어하기·부팅(bootLoad) | 520 | 46 |
-| 27 | `js/editor.js` | DEV 맵 에디터 (상태·조이스틱 + 팔레트·배치·내보내기) — 아래 NOTE 참조 | 1172 | 95 |
-| 28 | `js/main.js` | 게임 루프·커스텀맵 로드·에디터 배선·첫 프레임 시작 | 461 | 1 |
+| 27 | `js/editor.js` | DEV 맵 에디터 (상태·조이스틱 + 팔레트·배치·내보내기) — 아래 NOTE 참조 | 1176 | 95 |
+| 28 | `js/main.js` | 게임 루프·커스텀맵 로드·에디터 배선·첫 프레임 시작 | 478 | 1 |
 
 ### 왜 이 순서인가 (의존 요약)
 
@@ -189,9 +212,9 @@ chokgwi-yeon/
 
 전역 17개: `TIGER_APPEAR`, `TIGER_GATHER`, `TIGER_INFUSE`, `drawSealTiger`, `TOTEM_BY_DO`, `sealTotemIndex`, `drawSealNode`, `FOLK_H_DEFAULT`, `FOLK_BY_ROLE`, `folkKeyForNpc`, `folkHeight`, `drawFolkNpc`, `drawVillagerNpc`, `npcDrawsOnTop`, `drawNpc`, `drawDrops`, `drawCharacterSilhouette`
 
-### `js/assets.js` — 에셋 레지스트리(스프라이트·배경·아틀라스)·프리로드(preloadSpriteSet)·지연 로드·광원
+### `js/assets.js` — 에셋 레지스트리(스프라이트·배경·아틀라스)·프리로드·지연 로드·막 전환 암전·광원
 
-전역 34개: `EMBEDDED_SPRITES`, `SHEET_FRAMES_PER_ROW`, `spriteCache`, `BUILDING_SPRITES`, `EFFECT_SPRITES`, `BUILDING_CACHE`, `EFFECT_CACHE`, `preloadSpriteSet`, `HANOK_SPRITES`, `HANOK_CACHE`, `spriteWarmDone`, `warmupEnemyTextures`, `TILE_ATLAS`, `TOTEM_SPRITES`, `TOWN_PLAZA`, `TOWN_PANO`, `FIELD_PANO`, `UI_INK`, `IMG_CACHE`, `ensureFieldPano`, `ensureTownPlaza`, `V39_ATLAS_W`, `V39_ATLAS`, `V39_META`, `V58_ATLAS_W`, `V58_ATLAS`, `V58_META`, `V58_LIGHT_COLORS`, `V58_LIGHT_STAMPS`, `v58LightStamp`, `v58LightPhase`, `v58BlitLight`, `drawV58Lights`, `drawV58LightMarkers`
+전역 42개: `EMBEDDED_SPRITES`, `SHEET_FRAMES_PER_ROW`, `spriteCache`, `BUILDING_SPRITES`, `EFFECT_SPRITES`, `BUILDING_CACHE`, `EFFECT_CACHE`, `preloadSpriteSet`, `HANOK_SPRITES`, `HANOK_CACHE`, `spriteWarmDone`, `warmupEnemyTextures`, `TILE_ATLAS`, `TOTEM_SPRITES`, `TOWN_PLAZA`, `TOWN_PANO`, `FIELD_PANO`, `UI_INK`, `IMG_CACHE`, `ensureFieldPano`, `ensureTownPlaza`, `ensureTileAtlas`, `ensureEditorAssets`, `V39_ATLAS_W`, `V39_ATLAS`, `V39_META`, `V58_ATLAS_W`, `V58_ATLAS`, `V58_META`, `V58_LIGHT_COLORS`, `V58_LIGHT_STAMPS`, `v58LightStamp`, `v58LightPhase`, `v58BlitLight`, `drawV58Lights`, `drawV58LightMarkers`, `ZONE_FADE`, `zonePanoReady`, `zoneFadeTo`, `zoneFadeTick`, `drawZoneFade`, `prefetchNextFieldPano`
 
 ### `js/animation.js` — 모션 키·스킬 연출 정의(SKILL_MOTION/FX)·부드러운 애니 선택
 
@@ -255,14 +278,14 @@ chokgwi-yeon/
 
 - 저장 키는 **`hanyang-combo.save.v38`** 그대로 둔다. 바꾸면 기존 유저의 이어하기가 사라진다.
 - `window.__v38`·`__v45`·`__v51`·`__v42`·`menuPanel` 등은 **검수용 디버그 훅**이다. 지우지 말고, 값을 늦게 읽도록
-  화살표 래퍼(`tagSwitch: () => tagSwitch()`)를 유지한다.
+  화살표 래퍼(`tagSwitch: () => tagSwitch()`)를 유지한다. `[v63.6]` 은 `window.__v636`(`fade()`·`caveZone()`·`bootHeavy()`)을 더했다.
 
 ---
 
 ## 6. 에셋
 
 - 그림·소리는 전부 `assets/` 아래 실제 파일이다. base64 `data:` URI 를 코드에 다시 넣지 않는다.
-- 코드에서는 `src: "assets/….webp?v=63.5"` 처럼 **상대경로 + 버전 쿼리**로 읽는다.
+- 코드에서는 `src: "assets/….webp?v=63.6"` 처럼 **상대경로 + 버전 쿼리**로 읽는다.
   (`js/assets.js` 의 `preloadSpriteSet`, `IMG_CACHE`, `px:1.4` 팩 아틀라스·Lanczos 굽기 경로는 원본 그대로다.)
 - **그림·소리를 교체하면 파일 이름은 그대로 두고 `?v=` 숫자(= `index.html` 의 스크립트 버전)만 올린다.**
   폰 브라우저가 옛 파일을 캐시로 들고 있으면 “왜 수정이 안 보이지?”가 되기 때문이다.
@@ -276,6 +299,26 @@ chokgwi-yeon/
     ③ 그림을 쓰는 함수가 그 로더를 거치게 한다. `IMG_CACHE` 키는 그대로 쓴다.
   - 대가: 그 구역에 **처음** 들어설 때 그림이 뜨기까지 짧게(로컬 수십 ms, 모바일 수백 ms)
     폴백(원경·바닥)이 보인다. 두 번째부터는 브라우저 캐시라 바로 뜨다.
+- **[v63.6] 에디터·구건물·바닥 타일은 일반 플레이에서 쓰지 않는다 — 부팅에서 완전 제외.**
+  코드로 전수 확인한 결과 `props` 배열은 어느 구역에서든 빈 채(`props = []`)이고,
+  `buildZoneDecor()` 는 필드 파노라마가 있는 판에서 즉시 `return` 한다. 그래서 아래 네 벌을 일반 플레이가 쓰는 곳은
+  **에디터로 직접 깐 배치(zoneCustom)·폴백 지면** 둘뿐이다.
+  - `ensureEditorAssets()` — `V39_ATLAS` + `V58_ATLAS` + `BUILDING_SPRITES` + `HANOK_SPRITES`.
+    부르는 곳: ① `openEditor()` (에디터 진입 1회) ② `refreshZoneCustom()` — 그 구역에 저장된 직접 배치가
+    **있을 때만**(`zoneCustom.length`). 그래서 유저가 깔아 둔 배치는 일반 플레이에서도 그대로 보인다.
+  - `ensureTileAtlas()` — `tiles`·`debris`·`props` 아틀라스. `ensureTownGround()` 가 옛 지면을 구울 때만 부른다
+    (마을 통 파노라마 로드 실패 = 폴백 경로). 그림이 아직 오는 중이면 `null` 을 돌려주고 다음 프레임에 다시 굽는다.
+  - 제목 화면(`state.mode === "title"`)은 마을 지면을 굽지 않는다 — 타이틀 그림이 캔버스를 덮어서 보이지 않는다.
+  - **새 에셋을 부팅에서 빼는 순서**: ① 그 그림을 쓰는 코드를 전수 `grep` 해서 일반 플레이 경로가 있는지 확인
+    ② 없으면 `preloadSpriteSet(...)` 줄을 지우고 ③ 그 그림이 실제로 필요해지는 함수에서 `ensure…` 를 부르게 한다
+    ④ 캐시 키(`IMG_CACHE.v39`·`BUILDING_CACHE[key]`)는 그대로 둔다.
+- **[v63.6] 막 전환 암전(`ZONE_FADE`) 은 배경 지연 로드와 짝이다.** `enterZone()` 이 구역을 바꾸면서
+  `zoneFadeTo(key)` 로 화면을 덮고, `zoneFadeTick(dt)`(메인 루프)가 대상 그림의 `onload`+`decode()` 완료를
+  기다렸다가 0.42초 동안 걷어 올린다 (`drawZoneFade()` 가 `draw()` 맨 끝). **2.6초 타임아웃**은 무한 암전 방지용이고,
+  로드가 실패(`IMG_CACHE[key].error`)하면 바로 해제한다. 암전이 풀릴 때 다음 막 파노라마 1장을 미리 받아 두므로
+  (`prefetchNextFieldPano`) 다음 막은 보통 0 대기로 열린다. **전체 맵 일괄 프리로드는 하지 않는다.**
+- **[v63.6] 부팅 디코드 이미지 실측: v63.5 51.2MB → v63.6 17.4MB (−33.8MB).** 부팅 전송량은 9.28MB/93요청
+  → 6.93MB/74요청. 처음 화면에서 받는 그림은 마을 파노라마(5.3MB)·토템(5.3MB)·이펙트 5장·잉크·이기어검 검 한 자루뿐이다.
 - 프롤로그 컷신: `assets/cutscene/scene1~5.webp` + 나레이션 `assets/audio/cutscene/scene1~5.mp3` + `cutscene_bgm.mp3`.
 
 | 폴더 | 파일 수 | 내용 |
@@ -324,5 +367,11 @@ python3 -m http.server 8811 --bind 127.0.0.1 --directory .   # 저장소 루트�
 - [ ] 공격(모으기 포함) · 회피 · 교대(HUD 카드 톡) · 무공창 · 장비 · 지도 · 상점
 - [ ] 저장 → 새로고침 → `이어하기`
 - [ ] DEV 에디터(`v39UnlockDev()` → ☰ 메뉴 → 🛠️ 맵 에디터) 팔레트·배치
+- [ ] **[v63.6] 동굴(9막 보스동굴 · 산적 소굴) 진입 첫 프레임부터 하늘·달·구름이 없다**
+      — `window.__v636.caveZone()` · 상단 띠 최대 밝기 30 미만 · `drawVistaBand` 호출 0
+- [ ] **[v63.6] 막 전환에서 팝인 없음** — `window.__v636.fade()` 가 `hold:1`(암전) → `out` → `none:0`
+      2.6초 넘게 암전이 남으면 타임아웃 폴백이 돈 것(그림이 늦게 도착했다는 뜻)
+- [ ] **[v63.6] 부팅에 무거운 에셋이 없다** — `window.__v636.bootHeavy()` 가 전부 false
+      (에디터를 열거나 저장된 직접 배치 구역에 들어서면 그때 true)
 - [ ] GitHub Pages(`https://frogkws747.github.io/chokgwi-yeon/`)에서 같은 항목 재확인
 

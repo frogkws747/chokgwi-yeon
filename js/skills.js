@@ -771,7 +771,7 @@
       fadeTime: 0.35, color: "#7dd3fc"
     };
     const yigi = { cd: 0, cast: 0, fly: 0, launched: false, swords: [], now: 0, sfxAt: -9, fading: false };
-    const YIGI_SPRITES = { sword: { src: "assets/sprites/yigi_sword.webp?v=63.5" } };
+    const YIGI_SPRITES = { sword: { src: "assets/sprites/yigi_sword.webp?v=63.6" } };
     const YIGI_CACHE = {};
     // [v58.6] 검 1자루(160×160) — 새 황금 용검을 가로로 눕혀 칼끝이 오른쪽(+x).
     //   알파 bbox (x, y)-(x+w, y+h) · 각도 0 이면 그대로 오른쪽을 향한다.

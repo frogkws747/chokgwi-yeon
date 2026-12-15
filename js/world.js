@@ -181,6 +181,10 @@
       state.doIndex = doIdx;
       state.zoneType = zoneType;
       state.stageIndex = stageIdx;
+      // [v63.6] 🎬 막 전환 암전 — 새 구역 배경(마을 통 파노라마 / 그 막 필드 파노라마)이 준비될
+      //   때까지 화면을 덮고 있다가 걷어 올린다. 지연 로드한 그림이 늦게 도착해도
+      //   폴백 바닥·야외 하늘이 "팝" 하고 비치지 않는다(2.6초 타임아웃 폴백 포함).
+      zoneFadeTo(zoneType === "town" ? "pano" : fieldPanoKeyFor(stageIdx));
       // [v38] 구역을 옮기면 이전 구역의 봉인석·구출 이벤트를 지운다 (미니맵 점이 남지 않게)
       state.sealNode = null;
       state.rescueEvent = null;

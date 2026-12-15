@@ -14,6 +14,12 @@
     function drawWorldBackground() {
       const isTown = state.zoneType === "town";
       const sn = getCurrentSeason();
+      // [v63.6] 🕳️ 동굴 판정은 '구역 키'만 본다.
+      //   v63.5 는 이 판정을 파노라마 준비 여부(fieldPanoReady)와 묶어 두어서, 그 그림이 도착하는
+      //   동안(로컬에서도 수백 ms) cavePano 가 false 가 되었고 → 야외 밤하늘·보름달·구름이 동굴 안에
+      //   그대로 비쳤다(사용자: "동굴에서 하늘이 보인다", 팝인). 그림 로딩과 무관하게 키로 먼저 정한다.
+      const zonePanoKey = isTown ? null : fieldPanoKeyFor();
+      const isCave = !isTown && (zonePanoKey === "cave" || zonePanoKey === "cave2");
       window.__skyCache = window.__skyCache || {};
       // [v32] 마을은 보라 하늘 대신 흙언덕과 이어지는 먹빛 밤안개 — 위 띠가 뚝 끊겨 보이지 않는다
       const skyKey = sn.key + (isTown ? "_town" : "");
@@ -21,28 +27,38 @@
       // [v43] ⚡ 하늘 — 매 프레임 전면(1024×576) 그라디언트를 채우던 것을
       //   (1) 8px 폭 스트립 캔버스에 한 번만 구워 두고 (2) 지면이 덮는 아래쪽은 아예 칠하지 않는다.
       //   모바일 소프트웨어 래스터에서 프레임당 전면 그라디언트 채우기가 1순위 병목이었다.
-      let sky = window.__skyCache[skyKey];
-      if (!sky) {
-        const sc = document.createElement("canvas");
-        sc.width = 8; sc.height = Math.max(1, (canvas.height | 0));
-        const sg = sc.getContext("2d");
-        const grad = sg.createLinearGradient(0, 0, 0, sc.height);
-        grad.addColorStop(0, skyPal[0]);
-        grad.addColorStop(0.55, skyPal[1]);
-        grad.addColorStop(1, skyPal[2]);
-        sg.fillStyle = grad;
-        sg.fillRect(0, 0, sc.width, sc.height);
-        sky = sc;
-        window.__skyCache[skyKey] = sky;
-      }
-      {
-        // 화면(screen) y 좌표에서 지면 타일이 시작하는 높이. 그 아래는 어차피 지면이 덮는다.
-        const groundScreenTop = TUNING.walkTop - 40 - Math.round(state.cameraY);
-        const skyLimit = Math.max(0, Math.min(canvas.height, groundScreenTop + 2));
+      // [v63.6] 화면(screen) y 좌표에서 지면 타일이 시작하는 높이 — 동굴 분기와 아래 폴백이 함께 쓴다
+      const groundScreenTop = TUNING.walkTop - 40 - Math.round(state.cameraY);
+      const skyLimit = Math.max(0, Math.min(canvas.height, groundScreenTop + 2));
+      // [v63.6] 🕳️ 동굴은 하늘 띠 자체를 칠하지 않는다 — 이전 프레임 잔상이 남지 않도록
+      //   암부 단색(#0b0c12)으로만 덮고, 하늘 그라디언트·원경(달)·안개는 아예 실행하지 않는다.
+      if (isCave) {
         if (skyLimit > 0) {
-          // 스트립의 같은 비율만큼만 잘라 쓴다 — 잘라 쓴 높이에서도 그라디언트 색 위치가 원본과 같다
-          const sh = sky.height * (skyLimit / canvas.height);
-          ctx.drawImage(sky, 0, 0, sky.width, sh, 0, 0, canvas.width, skyLimit);
+          ctx.fillStyle = "#0b0c12";
+          ctx.fillRect(0, 0, canvas.width, skyLimit);
+        }
+      } else {
+        let sky = window.__skyCache[skyKey];
+        if (!sky) {
+          const sc = document.createElement("canvas");
+          sc.width = 8; sc.height = Math.max(1, (canvas.height | 0));
+          const sg = sc.getContext("2d");
+          const grad = sg.createLinearGradient(0, 0, 0, sc.height);
+          grad.addColorStop(0, skyPal[0]);
+          grad.addColorStop(0.55, skyPal[1]);
+          grad.addColorStop(1, skyPal[2]);
+          sg.fillStyle = grad;
+          sg.fillRect(0, 0, sc.width, sc.height);
+          sky = sc;
+          window.__skyCache[skyKey] = sky;
+        }
+        {
+          // 그 아래는 어차피 지면이 덮는다.
+          if (skyLimit > 0) {
+            // 스트립의 같은 비율만큼만 잘라 쓴다 — 잘라 쓴 높이에서도 그라디언트 색 위치가 원본과 같다
+            const sh = sky.height * (skyLimit / canvas.height);
+            ctx.drawImage(sky, 0, 0, sky.width, sh, 0, 0, canvas.width, skyLimit);
+          }
         }
       }
 
@@ -62,7 +78,10 @@
       //   아예 만들지 않는다 — 파노라마가 화면 아래 끝까지 발라 덮는다.
       //   길을 잃은 예외(파노라마 미준비·로드 실패)에만 옛 지면 폴백을 그대로 탄다.
       const townPanoOn = isTown && !hideBase && state.mode !== "title" && !!townPanoImg();
-      const townGround = (isTown && !hideBase && !townPanoOn) ? ensureTownGround() : null;
+      // [v63.6] 제목 화면은 불투명한 타이틀 그림이 캔버스를 덮으므로, 그동안 옛 지면(마을 바닥 타일
+      //   아틀라스 232KB · 디코드 7MB)을 굽지 않는다 — 부팅 프리로드에서 빼둔 타일을 첫 화면이 도로 받아
+      //   가는 것을 막는다. 게임을 시작하면 마을 통 파노라마가 이미 준비돼 있어 지면이 필요 없다.
+      const townGround = (isTown && !hideBase && !townPanoOn && state.mode !== "title") ? ensureTownGround() : null;
       // [v62.0] 필드 파노라마 — 마을 파노라마와 절대 섞이지 않는다 (구역으로만 갈린다)
       const fieldPanoOn = (!isTown && !hideBase && state.mode !== "title");
       // [v63.5] 이 막의 파노라마 키·준비 여부를 한 번만 재서 아래 폴백 분기와 공유한다
@@ -80,11 +99,11 @@
       const vistaKey = vistaKeyForZone();
       // [v63.5] 🕳️ 동굴(cave·cave2)은 천장·벽·바닥이 한 장이라 뒤쪽 밤하늘 원경을 깔 이유가 없다 —
       //   보스전 동굴에서 하늘 띠가 비치는 것을 막고 매 프레임 원경 채우기도 줄인다.
-      const cavePano = fieldPanoReady && (fieldKey === "cave" || fieldKey === "cave2");
-      const vistaOn = (state.mode !== "title") && !cavePano && drawVistaBand(vistaKey, horizonY, sn.key);
+      // [v63.6] 동굴은 준비 여부와 상관없이 원경 띠를 절대 깔지 않는다 (로딩 중 1프레임도 노출 금지)
+      const vistaOn = (state.mode !== "title") && !isCave && drawVistaBand(vistaKey, horizonY, sn.key);
 
       // 원경 산맥 실루엣 (지역별 겹산맥) — 원경이 없거나 파노라마가 이미 덮은 때엔 그리지 않는다
-      if (!vistaOn && !panoCoversGround) {
+      if (!vistaOn && !panoCoversGround && !isCave) {
         ctx.fillStyle = sn.mtn;
         ctx.beginPath();
         ctx.moveTo(0, TUNING.walkTop + 60);
@@ -109,7 +128,8 @@
           ctx.fillRect(viewX, TUNING.walkTop - 40, viewW, groundH);
         } else {
           // [v40] 숨김 구역 — 필드는 잔디, 마을은 어두운 흙바닥만 깔린다
-          ctx.fillStyle = sn.ground[1];
+          // [v63.6] 동굴은 파노라마가 오기 전에도 암부 단색 — 야외 바닥색이 비치지 않는다
+          ctx.fillStyle = isCave ? "#0b0c12" : sn.ground[1];
           ctx.fillRect(viewX, TUNING.walkTop - 40, viewW, groundH);
           if (hideBase) {
             ctx.fillStyle = isTown ? "rgba(22, 18, 16, 0.55)" : "rgba(10, 14, 24, 0.18)";
@@ -526,6 +546,8 @@
         return;
       }
       // [v30] 길목 프롭 (울타리·바리케이드·짚더미·돌무더기)
+      //   [v63.6] 바닥 타일 아틀라스도 지연 로드 — 아직 준비 전이면 이 프롭만 건너뛴다
+      if (p.tile) ensureTileAtlas();
       if (p.tile && IMG_CACHE.props && IMG_CACHE.props.ready) {
         const idx = TILE_PROP_KEYS.indexOf(p.tile);
         const w = p.w || 150;

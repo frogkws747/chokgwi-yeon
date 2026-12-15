@@ -66,7 +66,7 @@
 
     // [v62.0] 🧹 계절 바닥 타일(봄·여름·가을·겨울)은 필드 파노라마로 대체 — 마을 첫 프레임용 town 한 장만 남긴다
     const TILE_URIS = {
-      town: "assets/bg/tile_town.jpg?v=63.5"
+      town: "assets/bg/tile_town.jpg?v=63.6"
     };
     const TILE_IMGS = {};
     const TILE_PATTERNS = {};
@@ -108,7 +108,7 @@
     // [v60.0] 🌕 마을 원경 — 사용자가 보낸 보름달 밤하늘(2048×704). 마을에서만 이 장을 쓴다
     // [v61.0] 🌕 보름달 밤하늘 — 124836(2048×704)을 위 400px 만 남겨 1:1(2048px)로 깐다.
     //   달이 110px 로 크게 뜨고, 타일 폭이 2048 이라 한 화면에 달이 두 개 보이지 않는다.
-    VISTA_URIS.town = "assets/bg/vista_town.webp?v=63.5";
+    VISTA_URIS.town = "assets/bg/vista_town.webp?v=63.6";
     const VISTA_IMGS = {};
     const VISTA_H = 320;          // 벽타일 높이(canvas px)
     const VISTA_BLEED = 24;       // [v55] 지면과 겹쳐 끝을 안개에 묻는다 (14 → 24)
@@ -359,9 +359,12 @@
       return null;
     }
     function ensureTownGround() {
-      // [v57] 광장 그림이 뒤늦게 디코딩되면 옛 타일 지면을 버리고 한 번만 다시 굽는다
+      // [v63.5] 광장 그림이 뒤늦게 디코딩되면 옛 타일 지면을 버리고 한 번만 다시 굽는다
       if (TOWN_GROUND && TOWN_GROUND.ready && !townGroundPlaza && townPlazaImg()) TOWN_GROUND = null;
       if (TOWN_GROUND) return TOWN_GROUND.ready ? TOWN_GROUND : null;
+      // [v63.6] 바닥 타일 아틀라스도 이제 부팅 프리로드가 아니다 — 폴백 지면을 구울 때 1회만 받는다.
+      //   (아직 다운로드 중이면 null 을 돌려주고 이 프레임은 폴백을 건너뛰다 — 준비되면 아래에서 굽는다)
+      ensureTileAtlas();
       const tiles = IMG_CACHE.tiles;
       const debris = IMG_CACHE.debris;
       if (!tiles || !tiles.ready || !tiles.img) return null;

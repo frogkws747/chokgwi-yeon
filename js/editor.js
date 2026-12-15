@@ -287,6 +287,9 @@
       }
       zoneHideDefaults = !!entry.hideDefaults;
       v39SyncHideBtn();
+      // [v63.6] 🛠️ 이 구역에 저장된 직접 배치가 있으면 에디터 아틀라스·건물 스프라이트를 1회 지연 로드.
+      //   (일반 플레이에서도 유저가 깔아 둔 배치는 그대로 보여야 한다 — 깨지지 않게 유지)
+      if (zoneCustom.length) ensureEditorAssets();
     }
 
     // ── 렌더링 ────────────────────────────────────────────────────────────
@@ -715,6 +718,7 @@
       editorState.tool = null;
       editorState.undoStack.length = 0;
       refreshZoneCustom();
+      ensureEditorAssets();     // [v63.6] 🛠️ 에디터 진입 시 1회 — 팔레트·배치에 필요한 아틀라스·건물
       if (document.body && document.body.classList) document.body.classList.add("editing");
       const bar = document.getElementById("editor-bar");
       if (bar && bar.classList) bar.classList.add("open");

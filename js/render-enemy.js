@@ -198,7 +198,12 @@
       const legSwing = (e.knockdownTimer <= 0 && e.hurtTimer <= 0) ? Math.sin(state.animTime * 9 + e.x * 0.05) * 6 : 0;
 
       ctx.save();
-      ctx.translate(e.x, ey - walkBob + tuneFoot);
+      // [v63.10] 👊 적 경련(Hit-Shake) — 히트스톱이 걸린 동안 맞은 적만 제자리에서 좌우 3~5px 진동
+      let hitShakeX = 0;
+      if ((e.hitstop || 0) > 0 && (e.hitShakeAmp || 0) > 0) {
+        hitShakeX = Math.round(Math.sin((state.animTime - (e.hitShakeAt || 0)) * 68 + (e.hitShakeSeed || 0)) * e.hitShakeAmp);
+      }
+      ctx.translate(e.x + hitShakeX, ey - walkBob + tuneFoot);
       if (!spriteKind) {
         if (e.knockdownTimer > 0) ctx.rotate(e.facing > 0 ? Math.PI / 2.2 : -Math.PI / 2.2);
         else if (e.hurtTimer > 0) ctx.rotate(-e.facing * 0.16);
@@ -228,6 +233,15 @@
       }
 
       const drewSprite = drawEnemySprite(e, bossMul, ed, pick);
+      // [v63.10] ✨ 피격 플래시 — 적중 직후 40~60ms, 같은 구운 프레임을 'lighter' 로 한 번 더 찍는다.
+      //   (새 오프스크린 캔버스를 만들지 않는 경량 합성 — 모바일 GC·메모리 부담 없음)
+      if (drewSprite && (e.hitFlash || 0) > 0) {
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = Math.min(0.85, (e.hitFlash / (e.hitFlashMax || 0.05)) * 0.85);
+        drawEnemySprite(e, bossMul, ed, pick);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "source-over";
+      }
       if (!drewSprite) {
       ctx.scale(CHAR_S, CHAR_S);      // [v59.0] 시트가 없을 때의 도형 몹도 같은 몸집
       

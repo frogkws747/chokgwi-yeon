@@ -385,6 +385,9 @@
 
       triggerSkillCutin(state.activeChar, skill.name, lv, skill.cost);
       spawnSkillVisuals(skill, hitX);
+      // [v63.10] 무공 발동 — 가장 두꺼운 초승달 검궤 한 장(막타와 같은 방향성 카메라 펀치도 함께)
+      spawnSlashArc("skill");
+      vfxMarkSwing();
 
       state.hitstop = 0.085;
       state.shake = 11;

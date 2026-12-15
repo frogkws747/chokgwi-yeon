@@ -39,7 +39,11 @@
       applyHitstop(enemy, heavyHit ? HITSTOP_HEAVY : HITSTOP_LIGHT);
       enemy.hurtTimer = heavyHit ? 0.28 : 0.18;
       enemy.hurtMax = enemy.hurtTimer;
-      enemy.vx = knockVx;
+      // [v63.10] 막타·강스킬은 넉백이 한 번 더 뚜렷하게 (v63.9 값 × 1.35)
+      enemy.vx = knockVx * ((heavyHit && knockVx) ? VFX_KNOCK_HEAVY : 1);
+      // [v63.10] 적중의 묵직함 — 피격 플래시 · 적 경련 · 방향성 카메라 펀치 · 참격선 · 스파크
+      //   (막타·강스킬은 발밑 충격파 링 · 흙먼지 · 짧은 암전 대비까지)
+      vfxHit(enemy, heavyHit);
 
       if (enemy.hp <= 0) {
         setEnemySpeech(enemy, pickRandom(MOB_GROANS.death), 1.4);

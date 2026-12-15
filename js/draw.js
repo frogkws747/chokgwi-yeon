@@ -17,6 +17,11 @@
       ctx.save();
       // [v43] ⚡ 흔들림도 정수 픽셀 — 소수점 오프셋은 이후 모든 스프라이트를 서브픽셀 샘플링(느린 경로)으로 만든다
       if (state.shake > 0) ctx.translate(Math.round((Math.random() - 0.5) * state.shake * 2), Math.round((Math.random() - 0.5) * state.shake * 2));
+      // [v63.10] 방향성 카메라 펀치 — 공격 방향으로 밀렸다가 탄성 복귀(무작위 흔들림과 별개, HUD 는 제자리)
+      {
+        const pux = Math.round(vfxPunchX()), puy = Math.round(vfxPunchY());
+        if (pux || puy) ctx.translate(pux, puy);
+      }
       drawWorldBackground();
 
       ctx.save();
@@ -132,6 +137,11 @@
       drawV58Lights();                    // [v58] 초롱·화덕·석등·화톳불 불빛 (구운 스탬프 + lighter)
       drawV58LightMarkers();              // [v58] 에디터에서만 보이는 광원 표식
       drawEditorSelection();
+
+      // [v63.10] 전투 타격감 연출 — 암전 대비 위에 검궤, 그 위에 참격선·스파크·충격파
+      drawImpactDim();
+      drawSlashArcs();
+      drawImpactFx();
 
       drawDrops();
 

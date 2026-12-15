@@ -17,6 +17,7 @@
       // [v37] 🎒 인벤토리를 보는 동안에는 전투를 멈춘다
       if (document.getElementById("gear-modal").classList.contains("open")) return;
       state.animTime += dt;
+      vfxTick(dt);   // [v63.10] 검궤·참격선·스파크·카메라 펀치·적 피격 플래시 (히트스톱 중에도 흐른다)
       if (editorState.on) return;            // [v39] 맵 에디터 중에는 세계를 멈춘다
       if (state.bannerTimer > 0) { state.bannerTimer -= dt; if (state.bannerTimer <= 0) state.bannerPortrait = null; }
       if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 36);

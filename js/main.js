@@ -84,7 +84,7 @@
       window.__v40 = window.__v39;   // [v40] 같은 핸들의 새 이름
       // [v63.6] 검수 창구 — 막 전환 암전 · 동굴 판정 · 지연 로드 상태
       window.__v636 = {
-        version: "v63.6",
+        version: "v63.7",
         fade: () => ({ phase: ZONE_FADE.phase, a: +ZONE_FADE.a.toFixed(2), key: ZONE_FADE.key,
           held: ZONE_FADE.held, timeout: ZONE_FADE.timeout }),
         caveZone: () => (!state || state.zoneType === "town") ? false
@@ -97,6 +97,48 @@
         ensureTileAtlas: () => ensureTileAtlas(),
         prefetchNext: () => prefetchNextFieldPano(),
         loadedKeys: () => Object.keys(IMG_CACHE)
+      };
+      // [v63.7] 검수 창구 — 산적 소굴 1024×576 고정 보스방 · 두목 계단 하강 연출
+      window.__v637 = {
+        version: "v63.7",
+        room: () => ({
+          isCave2: isCave2Room(), w: zoneW(), camX: Math.round(state.cameraX), camY: Math.round(state.cameraY),
+          walkY: [fieldWalkTopAt(state.cameraX + 512), fieldWalkBottomAt(0)],
+          walkX: [CAVE2_WALK_X1, CAVE2_WALK_X2],
+          boxes: (FIELD_BLOCK_BOXES_JEONLA.cave2 || []).map((b) => b.slice()),
+          portal: portals.length ? { x: portals[0].x, y: portals[0].y } : null,
+          player: { x: Math.round(player.x), y: Math.round(player.y) }
+        }),
+        boss: () => {
+          const e = enemies.find((m) => m.isMidBoss);
+          if (!e) return null;
+          return {
+            x: +e.x.toFixed(1), y: +e.y.toFixed(1),
+            depth: zoneDepth(e.y), phase: e.introDescent ? e.introDescent.phase : null,
+            descent: e.introDescent ? { t: +e.introDescent.t.toFixed(3), dur: e.introDescent.dur,
+              fromX: e.introDescent.fromX, fromY: e.introDescent.fromY,
+              toX: e.introDescent.toX, toY: e.introDescent.toY } : null,
+            facing: e.facing, moving: !!e.isMoving, hp: e.hp
+          };
+        },
+        depthAt: (y) => zoneDepth(y),
+        fade: () => ({ phase: ZONE_FADE.phase, a: +ZONE_FADE.a.toFixed(2) }),
+        pano: () => (window.__v62 && window.__v62.pano) ? window.__v62.pano : null,
+        // 계단 하강을 기다리지 않고 끝내기 — 검수용
+        skipDescent: () => {
+          const e = enemies.find((m) => m.isMidBoss);
+          if (!e || !e.introDescent) return null;
+          e.x = e.introDescent.toX; e.y = e.introDescent.toY;
+          e.introDescent.phase = "done"; e.isMoving = false;
+          return { x: e.x, y: e.y };
+        },
+        // 그 자리에서 바로 대기/하강 상태를 확인하기 위한 강제 시작
+        startDescent: () => {
+          const e = enemies.find((m) => m.isMidBoss);
+          if (!e || !e.introDescent) return null;
+          e.introDescent.phase = "walk"; e.introDescent.t = 0;
+          return e.introDescent.phase;
+        }
       };
       // [v58] 검수용 — 신규 38종 · 광원 · 에디터 조이스틱
       window.__v58 = {
@@ -138,7 +180,7 @@
       });
       // [v62.1] 검수 창구 — 필드 걷기 경계(walkTop(x))·필드 원근(fieldDepth)
       window.__v621 = {
-        version: "v63.6",
+        version: "v63.7",
         keys: () => Object.keys(FIELD_WALK),
         table: (k) => (FIELD_WALK[k] || []).map((p) => [p[0], p[1]]),
         topAt: (x) => fieldWalkTopAt(x),
@@ -167,7 +209,7 @@
       };
       // [v62.0] 검수 창구 — 필드 파노라마 5단계 · 새령 공격/달리기 배율 · 쓰러진 주민 20종
       window.__v62 = {
-        version: "v63.6",
+        version: "v63.7",
         worldW: TUNING.worldW, fieldW: FIELD_PANO_W, scale: FIELD_PANO_SCALE,
         srcY: FIELD_PANO_SRC_Y, bottomY: FIELD_PANO_BOTTOM_Y,
         panoKeyFor: (i) => fieldPanoKeyFor(i),
@@ -195,7 +237,7 @@
       };
       // [v62.3] 검수 창구 — 지금 구역의 걷기 경계·차단 박스를 그대로 돌려준다 (오버레이 검수용)
       window.__v623 = {
-        version: "v63.6",
+        version: "v63.7",
         key: () => (state && state.zoneType === "stage") ? fieldPanoKeyFor() : null,
         table: (k) => { const t = FIELD_WALK_JEONLA[k || fieldPanoKeyFor()] || []; return t.map((p) => [p[0], p[1]]); },
         boxes: (k) => { const b = FIELD_BLOCK_BOXES_JEONLA[k || fieldPanoKeyFor()] || []; return b.map((r) => r.slice()); },

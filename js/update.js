@@ -822,6 +822,49 @@
         if (e.specialTimer === undefined) e.specialTimer = 0;
         if (e.specialCd > 0) e.specialCd -= dt;
 
+        // ═════════════════════════════════════════════════════════════════
+        // [v63.7] 👹 두목 산적 계단 하강 연출 — 계단 위 작은 모습 → 마당 앞 큰 모습
+        //   시작 조건: 막 전환 암전이 다 걷히고(ZONE_FADE.phase 'none'), 대화창이 닫힌 뒤.
+        //   (update 자체가 state.mode !== 'playing' 이면 위에서 일찍 빠지므로 대화 중에는 안 돈다)
+        //   하강 중에는 적 경계(clampEnemyWalkY)·AI·피격을 유예하고,
+        //   마당에 닿으면 phase 'done' → 다음 프레임부터 평소 전투 AI 로 돌아간다.
+        // ═════════════════════════════════════════════════════════════════
+        const des = e.introDescent;
+        if (des && des.phase !== "done") {
+          if (des.phase === "wait") {
+            const fadeOff = (typeof ZONE_FADE === "undefined") ||
+              (ZONE_FADE.phase === "none" && ZONE_FADE.a <= 0.02);
+            const talkOff = (typeof dialogueQueue === "undefined") || dialogueQueue.length === 0;
+            if (fadeOff && talkOff) { des.phase = "walk"; des.t = 0; }
+          }
+          if (des.phase === "wait") {
+            // 대기 중에는 계단 위에 그대로 선다 — AI 도 경계도 둘러보지 않는다
+            //   (재방문처럼 대화 없이 들어와도 암전 중에 미리 내려오지 않는다)
+            e.x = des.fromX;
+            e.y = des.fromY;
+            e.isMoving = false;
+            continue;
+          }
+          if (des.phase === "walk") {
+            des.t = Math.min(des.dur, des.t + dt);
+            const k = des.t / des.dur;                       // 0(계단 상단) → 1(마당)
+            e.x = des.fromX + (des.toX - des.fromX) * k;
+            e.y = des.fromY + (des.toY - des.fromY) * k;
+            e.facing = -1;
+            e.isMoving = true;                               // 걷기 모션
+            if (des.t >= des.dur) {
+              des.phase = "done";
+              e.x = des.toX;
+              e.y = des.toY;
+              e.isMoving = false;
+              e.attackCooldown = 1.1;                        // 착지 직후 바로 때리지 않게
+              setEnemySpeech(e, "어디서 굴러온 놈이냐! 이 동굴은 내 사당이다!", 3.4);
+              state.shake = Math.max(state.shake || 0, 5);   // 발을 내딛는 묵직함
+            }
+            continue;                                        // 하강 중 경계·AI 유예
+          }
+        }
+
         if (e.knockdownTimer > 0) {
           e.knockdownTimer -= dt; e.attackTelegraph = 0; e.specialTimer = 0;
         } else if (e.stunTimer <= 0 && e.hurtTimer <= 0) {
@@ -869,7 +912,9 @@
             }
           }
         }
-        e.x = Math.max(60, Math.min(TUNING.worldW - 60, e.x));
+        e.x = isCave2Room()                          // [v63.7] 보스방은 마당 폭 안에서만
+          ? Math.max(CAVE2_WALK_X1 + 30, Math.min(CAVE2_WALK_X2 - 30, e.x))
+          : Math.max(60, Math.min(TUNING.worldW - 60, e.x));
         e.y = clampEnemyWalkY(e.x, e.y);   // [v62.2] 적·보스는 바닥 전투 구역까지만 (계단·다리 위로 못 올라온다)
       }
 

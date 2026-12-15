@@ -651,7 +651,7 @@
        · 누르면 scale(0.91) + 짧은 빛, 재사용 대기·기력 부족이면 어두운 막이
          아래에서 위로 차오르고 다 차는 순간 반짝인다
        ===================================================================== */
-    :root { --sk-atlas: url("../assets/ui/sk_atlas.webp?v=63.6"); }
+    :root { --sk-atlas: url("../assets/ui/sk_atlas.webp?v=63.7"); }
     /* [v63.1] 회피 버튼이 왼쪽에 붙어 무리 폭이 258px 로 넓어졌다 */
     .action-cluster { position: absolute; right: 10px; bottom: 10px; width: 258px; height: 196px; pointer-events: none; }
     .t-btn {
@@ -859,7 +859,7 @@
        가로·세로 어느 쪽에서도 비율이 깨지지 않게 cover + vmin 단위만 쓴다.
        ===================================================================== */
     #start-modal {
-      --title-anim: url("../assets/ui/title_anim.webp?v=63.6");
+      --title-anim: url("../assets/ui/title_anim.webp?v=63.7");
       background: #05070b;
       padding: 0;
       overflow: hidden;
@@ -959,7 +959,7 @@
       inset: 0;
       background:
         linear-gradient(180deg, rgba(7, 9, 15, 0.14) 0%, rgba(7, 9, 15, 0.45) 55%, rgba(7, 9, 15, 0.88) 100%),
-        url("../assets/ui/prologue_bg.jpg?v=63.6") center center / cover no-repeat;
+        url("../assets/ui/prologue_bg.jpg?v=63.7") center center / cover no-repeat;
       display: none;
       flex-direction: column;
       align-items: center;
@@ -1077,7 +1077,7 @@
       font-weight: 800;
     }
 /* [v37] 장비 인벤토리 · 6등급 · 경험치 강화 */
-:root { --gear-atlas: url("../assets/ui/gear_atlas.webp?v=63.6"); }
+:root { --gear-atlas: url("../assets/ui/gear_atlas.webp?v=63.7"); }
 .gi {
   display: inline-block; width: 44px; height: 44px; flex: 0 0 auto;
   background-image: var(--gear-atlas); background-repeat: no-repeat;

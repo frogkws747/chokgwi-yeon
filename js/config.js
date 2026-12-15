@@ -10,6 +10,7 @@
 /* --- 이 파일이 선언하는 전역 (37개) ---
    TUNING, HORIZON_Y, HORIZON_RATIO, LANE_TOP, LANE_BOTTOM, laneY
    laneRandY, fixedCameraY, TOWN_W, FIELD_LEGACY_W, fieldX, zoneW
+   CAVE2_ROOM_W, CAVE2_WALK_X1, CAVE2_WALK_X2, CAVE2_WALK_TOP, CAVE2_WALK_BOTTOM, isCave2Room
    TOWN_WALK_TOP, TOWN_WALK_BOTTOM, bandTop, bandBottom, FIELD_WALK_BOTTOM, FIELD_WALK
    FIELD_WALK_JEONLA, FIELD_BLOCK_BOXES_JEONLA, MOB_WALK_TOP_MIN, jeonlaFieldWalk, jeonlaBlockBoxes, inBlockBox
    pushOutOfBoxes, fieldWalkTable, fieldMobWalkTable, walkTopFromTable, fieldWalkTopAt, fieldMobWalkTopAt
@@ -66,7 +67,31 @@
     // [v62.0] 옛 3200 폭 기준 좌표를 지금 폭으로 옮긴다 (포탈·보스·구출민·스폰 자리)
     const FIELD_LEGACY_W = 3200;
     function fieldX(x) { return Math.round(x * TUNING.worldW / FIELD_LEGACY_W); }
+    // ═══════════════════════════════════════════════════════════════════════
+    // [v63.7] ⛰️ 산적 소굴(cave2)은 1024×576 '한 화면 고정 보스방'이다.
+    //   · 폭 1024 = 캔버스 폭 → cameraX 가 늘 0 이라 방 전체가 한눈에 들어온다
+    //   · 걷는 곳은 아래 돌바닥 마당(x 220~860 · y 340~515)뿐 — 제단·계단은 못 오른다
+    //   · 왼쪽 개울·폭포, 좌우 바위 벽, 계단 입구의 부러진 돌기둥은 네모박스로 막는다
+    //   사용자(v63.7 지시서): "1024x576 고정 단일 보스방" · "계단 위 작은 두목이 걸어 내려오며 커진다"
+    //   ※ 9막 보스동굴(cave)과 다른 모든 구역의 폭(2600)은 그대로 둔다.
+    // ═══════════════════════════════════════════════════════════════════════
+    const CAVE2_ROOM_W = 1024;        // 보스방 폭 (= canvas.width)
+    const CAVE2_WALK_X1 = 220;        // 마당 왼끝 — 이보다 왼쪽은 개울·바위
+    const CAVE2_WALK_X2 = 860;        // 마당 오른끝 — 이보다 오른쪽은 물길·바위
+    const CAVE2_WALK_TOP = 340;       // 마당 위끝 (계단 아래 돌테두리)
+    const CAVE2_WALK_BOTTOM = 515;    // 마당 아래끝 (앞 돌바닥)
+    // 이 구역이 산적 소굴(중간보스방)인가 — state 만 보고 정한다
+    //   (world.js 의 doHasMidBossCave/isMidBossStage 와 같은 판정. 로드 순서상 이 파일이 먼저라
+    //    상수 대신 typeof 로 확인하고, 아직 없으면 값으로 되짚는다.)
+    function isCave2Room() {
+      if (!state || state.zoneType !== "stage") return false;
+      if (typeof doHasMidBossCave === "function" && typeof isMidBossStage === "function") {
+        return !!doHasMidBossCave(state.doIndex) && !!isMidBossStage(state.stageIndex);
+      }
+      return (state.doIndex | 0) === 0 && (state.stageIndex | 0) === 11;
+    }
     function zoneW() {
+      if (isCave2Room()) return CAVE2_ROOM_W;                       // [v63.7] 산적 소굴 — 1024 고정
       return (state && state.zoneType === "town") ? TOWN_W : TUNING.worldW;
     }
     // [v61.1] 🏘️ 마을 걷기 띠 위끝을 '건물 문 앞 마당'까지 올린다.
@@ -218,15 +243,11 @@
         [2220, 238], [2250, 212], [2275, 190], [2300, 172], [2325, 160], [2350, 155],
         [2400, 158], [2460, 163], [2520, 170], [2600, 178],
       ],
-          // [v63.1] 👹 산적 소굴(중간보스) — 바닥 돌판과 가운데 제단 앞 계단만 연다.
-      //   가운데 제단 앞 계단 두 줄(1310~1410 · 1590~1710)은 y 190(제단 앞)까지,
-      //   그 사이 제단 받침(1420~1580)은 285 에서 막는다.
+          // [v63.7] 👹 산적 소굴(중간보스) — 1024×576 한 화면 방. 걷는 곳은 아래 돌바닥 마당 하나뿐이다.
+      //   위끝 340 = 계단 아래 돌테두리(마당 앞턱) · 아래끝 515 = 앞 돌바닥.
+      //   계단 위(두목이 서서 내려오는 자리)는 연출 전용이라 걷기 표에 넣지 않는다.
       cave2: [
-        [0, 516], [880, 516], [940, 470], [1000, 420], [1060, 386], [1120, 356],
-        [1180, 330], [1240, 320], [1290, 305], [1315, 250], [1345, 200], [1410, 190],
-        [1430, 275], [1445, 285], [1560, 285], [1580, 270], [1600, 200], [1665, 190],
-        [1700, 196], [1725, 300], [1770, 330], [1820, 360], [1860, 392], [1900, 430],
-        [1960, 516], [2600, 516]
+        [0, 340], [1024, 340]
       ],
 };
     // ═══════════════════════════════════════════════════════════════════════
@@ -246,8 +267,20 @@
       mid: [[1560, 252, 1945, 440], [1900, 292, 2420, 428], [2245, 130, 2400, 288]],
       top: [[2290, 170, 2350, 290], [880, 232, 1120, 278], [1305, 232, 1830, 278]],
       cave: [[1290, 180, 1510, 270], [1160, 238, 1300, 286], [2350, 190, 2600, 285]],
-          // [v63.1] 👹 산적 소굴 — 제단 좌우의 어두운 물길·바위 벽. 보스방 양옆으로는 못 나간다.
-      cave2: [[0, 120, 940, 516], [1830, 120, 2600, 516], [1180, 120, 1290, 300], [1720, 120, 1830, 300]],
+          // [v63.7] 👹 산적 소굴 — 그림을 눈으로 재서 넣은 1024 기준 차단 박스.
+      //   · 좌우 바위 벽(마당 x 220~860 밖) · 왼쪽 개울·폭포(물) · 앞쪽 오른 돌출 바위
+      //   · 계단 입구 좌우의 부러진 돌기둥(오른쪽 기둥 밑동은 마당 위끝까지 걸친다)
+      cave2: [
+        [0, 100, CAVE2_WALK_X1, 576],        // 왼쪽 바위 벽·개울 너머
+        [CAVE2_WALK_X2, 100, 1024, 576],     // 오른쪽 물길·바위
+        [195, 378, 262, 415],                // 왼쪽 위 개울 (물)
+        [212, 410, 292, 448],                // 개울 가운데 흐름
+        [245, 442, 335, 478],                // 폭포로 떨어지는 물길
+        [255, 472, 380, 576],                // 폭포·낭떠러지
+        [770, 470, 880, 576],                // 앞쪽 오른 돌출 바위
+        [318, 240, 400, 322],                // 계단 입구 왼쪽 부러진 돌기둥
+        [695, 240, 780, 345]                 // 계단 입구 오른쪽 부러진 돌기둥
+      ],
 };
     // 적·보스가 오를 수 있는 위쪽 끝 — 계단·다리 위로는 올라오지 않는다
     const MOB_WALK_TOP_MIN = 330;
@@ -310,9 +343,11 @@
     }
     function fieldWalkTopAt(x) { return walkTopFromTable(fieldWalkTable(), x); }
     function fieldMobWalkTopAt(x) {
+      // [v63.7] 보스방에서는 두목도 마당(340) 아래에서만 움직인다 — 계단 위로 쫓아오지 않는다
+      if (isCave2Room()) return CAVE2_WALK_TOP;
       return Math.max(MOB_WALK_TOP_MIN, walkTopFromTable(fieldMobWalkTable(), x));
     }
-    function fieldWalkBottomAt() { return FIELD_WALK_BOTTOM; }
+    function fieldWalkBottomAt() { return isCave2Room() ? CAVE2_WALK_BOTTOM : FIELD_WALK_BOTTOM; }   // [v63.7] 보스방은 515
     // 구역 공통 걷기 경계 — 마을은 돌길 띠, 필드는 그림에서 잰 top(x)~bottom
     function zoneWalkTop(x) {
       return (state && state.zoneType === "town") ? TOWN_WALK_TOP : fieldWalkTopAt(x);
@@ -379,15 +414,16 @@
       if (!state || state.zoneType !== "stage") {
         return Math.max(zoneWalkTop(x), Math.min(zoneWalkBottom(x), v));
       }
-      let ry = Math.max(fieldMobWalkTopAt(x), Math.min(FIELD_WALK_BOTTOM, v));
+      const floorB = fieldWalkBottomAt();
+      let ry = Math.max(fieldMobWalkTopAt(x), Math.min(floorB, v));
       // [v62.3] 🚧 적도 진입 불가 네모박스(물·담장·절벽) 안에 서지 않는다 — 박스 밖으로 밀어낸다
       const bxs = jeonlaBlockBoxes();
       if (bxs) {
         const b = inBlockBox(x, ry, bxs);
         if (b) {
           const down = b[3] + 0.5, up = b[1] - 0.5;
-          const pick = (down <= FIELD_WALK_BOTTOM) ? down : up;
-          ry = Math.max(fieldMobWalkTopAt(x), Math.min(FIELD_WALK_BOTTOM, pick));
+          const pick = (down <= floorB) ? down : up;
+          ry = Math.max(fieldMobWalkTopAt(x), Math.min(floorB, pick));
         }
       }
       return ry;

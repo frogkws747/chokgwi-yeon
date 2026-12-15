@@ -229,10 +229,11 @@
 
       if (isMidCave) {
       // ═════════════════════════════════════════════════════════════════════
-      // [v63.1] 👹 산적 소굴 — 1막 계단 위 숨은 포탈로만 들어오는 중간보스방.
-      //   · 통배경 동굴(124950) · 바닥 돌판과 가운데 제단 앞 계단만 걷는다
-      //   · 두목 산적 1명이 무조건 고정 등장 (잡몹·구출·봉인 없음)
-      //   · 입구 쪽 복귀 포탈 → 전라도 1막 계단 위
+      // [v63.7] 👹 산적 소굴 — 1막 계단 위 숨은 포탈로만 들어오는 중간보스방.
+      //   · 1024×576 한 화면 고정 방 (zoneW 1024 → 카메라 X 고정) · 제단·계단·양옆 횃불이 한눈에
+      //   · 걷는 곳은 아래 돌바닥 마당(x 220~860 · y 340~515)뿐
+      //   · 두목 산적 1명이 계단 위에서 작게 대기 → 암전·대화 뒤 걸어 내려온다(원근으로 커짐)
+      //   · 입구 왼쪽 복귀 포탈 → 전라도 1막 계단 위
       // ═════════════════════════════════════════════════════════════════════
       document.getElementById("hud-do-name").textContent = `${d.name} · 중간보스 · Lv.${stageTierNo(doIdx, stageIdx)}`;
       document.getElementById("hud-village-name").innerHTML = `<strong>산적 소굴</strong> <span class="town-pill">중간보스</span>`;
@@ -248,17 +249,21 @@
       state.rescueEvent = null;
       state.sealRevealed = false;
 
-      // 복귀 포탈 — 동굴 왼쪽 바닥. 다시 계단 위로 올려 보낸다
+      // 복귀 포탈 — 동굴 왼쪽 돌바닥 입구. 다시 1막 계단 위로 올려 보낸다
+      //   [v63.7] 1024×576 한 화면 방 기준 좌표 — 왼쪽 개울 바로 오른쪽 돌바닥(x 300, y 405)
       portals.push({
-        x: 1000, y: 430, color: "#f472b6",
+        x: 300, y: 405, color: "#f472b6",
         label: `◀ [${d.villages[0]} 산길] 계단 위로 돌아가기`,
         action: () => { enterZone(doIdx, "stage", 0); fieldSpawnAt(2478, 62); }
       });
-      player.x = 1080;
-      player.y = 460;
+      // [v63.7] 주인공 시작 — 마당 왼쪽 앞(개울·폭포 오른쪽 돌바닥)
+      player.x = 372;
+      player.y = 450;
 
       // 두목 산적 — 1막 난이도에 맞춘 중간보스(체력 520 · 회오리 베기)
-      const midBoss = spawnEnemy("bandit_boss", 1480, 330, "두목 산적");
+      //   [v63.7] 제단 앞 계단 상단(x 505, y 248)에 작게 대기하다가, 암전·대화가 끝난 뒤
+      //   계단을 걸어 내려와 마당(x 548, y 348)에 선다 (introDescent — update.js 가 진행)
+      const midBoss = spawnEnemy("bandit_boss", 505, 248, "두목 산적");
       if (midBoss) {
         midBoss.isMidBoss = true;
         midBoss.hp = 520;
@@ -266,7 +271,19 @@
         midBoss.speed = 104;
         midBoss.facing = -1;
         midBoss.attackCooldown = 1.6;
-        setEnemySpeech(midBoss, "어디서 굴러온 놈이냐! 이 동굴은 내 사당이다!", 3.2);
+        // spawnEnemy 는 필드 규칙으로 발을 마당까지 끌어내린다 — 계단 위 대기 자리로 되돌린다
+        midBoss.x = 505;
+        midBoss.y = 248;
+        midBoss.z = 0;
+        midBoss.vz = 0;
+        midBoss.isMoving = false;
+        midBoss.introDescent = {
+          phase: "wait", t: 0, dur: 1.25,
+          fromX: 505, fromY: 248, toX: 548, toY: 348
+        };
+        // 대사는 계단을 다 내려와 마당에 설 때 띄운다 (연출 시작 전에 날아가지 않게)
+        midBoss.speechText = "";
+        midBoss.speechTimer = 0;
       }
       portals.forEach((pt) => { pt.y = clampWalkY(pt.x, pt.y); });
       player.y = clampWalkY(player.x, player.y);

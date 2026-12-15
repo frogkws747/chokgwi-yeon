@@ -263,6 +263,8 @@
       ctx.restore();
 
       const bw = (e.isMidBoss ? 128 : e.isBoss ? 110 : 44) * ed;   // [v63.1] 중간보스는 조금 넓게
+      // [v63.7] 👹 계단을 내려오는 동안에는 피통·이름표를 감춘다 — 마당에 서면 나타난다
+      const barHidden = !!(e.introDescent && e.introDescent.phase !== "done");
       const spriteCfg = eCfg;
       // [v59.0] 커진 몸집 위로 피통·이름표가 올라간다
       const spScale = (spriteCfg ? enemySpriteScale(e, spriteCfg) * bossMul * CHAR_S : CHAR_S) * ed;
@@ -271,8 +273,10 @@
         : ey - (spriteCfg
           ? Math.round(charHeadTop(enemySpriteKey(e), e.__drawnFrame || 0, spriteCfg, spScale)) + Math.round(9 * ed)
           : Math.round(78 * CHAR_S * ed));
-      ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(e.x - bw / 2, barY, bw, 6);
-      ctx.fillStyle = (e.isBoss || e.isMidBoss) ? "#c084fc" : "#ef4444"; ctx.fillRect(e.x - bw / 2, barY, bw * Math.max(0, e.hp / e.maxHp), 6);
+      if (!barHidden) {
+        ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(e.x - bw / 2, barY, bw, 6);
+        ctx.fillStyle = (e.isBoss || e.isMidBoss) ? "#c084fc" : "#ef4444"; ctx.fillRect(e.x - bw / 2, barY, bw * Math.max(0, e.hp / e.maxHp), 6);
+      }
 
       if (e.isBoss) {
         ctx.fillStyle = "#f5d0fe"; ctx.font = "bold 12px 'Malgun Gothic', sans-serif"; ctx.textAlign = "center";

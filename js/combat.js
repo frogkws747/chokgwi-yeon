@@ -12,6 +12,8 @@
    fireFoxOrb, executeEnemySpecial
    ------------------------------------ */
     function damageEnemy(enemy, amount, knockVx, knockdown, isCritical = false, opts = null) {
+      // [v63.7] 👹 계단 하강 연출 중인 두목은 맞지 않는다 — 연출이 중간에 끊기지 않게
+      if (enemy.introDescent && enemy.introDescent.phase !== "done") return;
       // [v37] 장비 치명타 — 확률에 걸리면 피해가 (150% + 치명타 피해%)로 터진다
       const gst = calcPlayerStats();
       if (!isCritical && gst.critChance > 0 && Math.random() * 100 < gst.critChance) {

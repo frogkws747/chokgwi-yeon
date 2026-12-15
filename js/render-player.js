@@ -10,6 +10,7 @@
 /* --- 이 파일이 선언하는 전역 (16개) ---
    townDepth, FIELD_DEPTH_TOP, FIELD_DEPTH_BOTTOM, FIELD_DEPTH_MIN, FIELD_DEPTH_MAX, FIELD_DEPTH_JEONLA_V
    FIELD_DEPTH_JEONLA_KNEE, FIELD_DEPTH_JEONLA_V2, FIELD_DEPTH_JEONLA_KNEE2, fieldDepth, zoneDepth, dodgeFrameIdx
+   CAVE2_DEPTH_STAIR, CAVE2_DEPTH_Y0, CAVE2_DEPTH_Y1
    DODGE_GHOST_CACHE, dodgeGhostFrame, drawDodgeGhost, drawPlayer
    ------------------------------------ */
     function townDepth(y) {
@@ -40,12 +41,31 @@
     //   사용자: "계단위로 계단이더있는데는못가더라고??"
     const FIELD_DEPTH_JEONLA_V2 = 0.48;
     const FIELD_DEPTH_JEONLA_KNEE2 = 130;
+    // ═══════════════════════════════════════════════════════════════════════
+    // [v63.7] ⛰️ 산적 소굴 전용 원근 — 계단 위(245)에서 마당(348)까지를 넓게 펼친다.
+    //   계단 상단 y≈248 에서 **0.52** 로 작게 보이고, 한 걸음씩 내려오며 커져
+    //   마당에 도착하는 y≈348 에서는 평소 전투 크기(0.89)가 된다. 그 아래는 기존 곡선 그대로.
+    //   ※ 타 구역·타 막의 배율은 절대 건드리지 않는다 (이 방에서만 적용).
+    // ═══════════════════════════════════════════════════════════════════════
+    const CAVE2_DEPTH_STAIR = 0.52;    // 계단 상단(제단 앞)에서의 배율
+    const CAVE2_DEPTH_Y0 = 248;        // 계단 상단 y
+    const CAVE2_DEPTH_Y1 = 348;        // 마당 도착 y (여기서부터 기존 곡선)
     function fieldDepth(y) {
       if (!state || state.zoneType !== "stage") return 1;
       const yv = Number(y) || 0;
       const t = (yv - FIELD_DEPTH_TOP) / (FIELD_DEPTH_BOTTOM - FIELD_DEPTH_TOP);
       const k = Math.max(0, Math.min(1, t));
       let d = FIELD_DEPTH_MIN + (FIELD_DEPTH_MAX - FIELD_DEPTH_MIN) * k;
+      // [v63.7] 산적 소굴 — 계단 구간만 따로 편다 (끝값은 위 기본 곡선과 정확히 이어진다)
+      if (isCave2Room()) {
+        if (yv <= CAVE2_DEPTH_Y0) return CAVE2_DEPTH_STAIR;
+        if (yv < CAVE2_DEPTH_Y1) {
+          const u = (yv - CAVE2_DEPTH_Y0) / (CAVE2_DEPTH_Y1 - CAVE2_DEPTH_Y0);
+          const dEnd = FIELD_DEPTH_MIN + (FIELD_DEPTH_MAX - FIELD_DEPTH_MIN) *
+            ((CAVE2_DEPTH_Y1 - FIELD_DEPTH_TOP) / (FIELD_DEPTH_BOTTOM - FIELD_DEPTH_TOP));
+          return +(CAVE2_DEPTH_STAIR + (dEnd - CAVE2_DEPTH_STAIR) * Math.pow(u, 0.72)).toFixed(4);
+        }
+      }
       if ((state.doIndex | 0) === 0 && yv < FIELD_DEPTH_TOP) {
         if (yv >= FIELD_DEPTH_JEONLA_KNEE2) {
           const u = Math.max(0, Math.min(1, (FIELD_DEPTH_TOP - yv) / FIELD_DEPTH_JEONLA_KNEE));

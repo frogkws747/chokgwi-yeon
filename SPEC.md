@@ -2,13 +2,38 @@
 
 > 이 문서는 피클·제미나이·챗GPT 등 **여러 AI와 사람이 같은 저장소를 함께 고칠 때 지키는 공용 규칙**이다.
 > 코드를 고치기 전에 이 문서를 끝까지 읽고, 고친 뒤에는 아래 「검수 체크리스트」를 그대로 밟는다.
-> 기준 판: **`[v63.10.1]`**(2026-12-16). v63.10 의 **벡터 초승달 검궤·별표 스파크를 커스텀 수묵·불티
-> 투명 WebP 시트(`assets/vfx/` 3장)** 로 바꾸고, **전진 스텝(Lunge)** 과 **다수 피격 말풍선/데미지 숫자 완화**를 얹은 판이다.
-> 게임 규칙·좌표·저장 형식·손맛 수치는 그대로이고, 연출은 여전히 `js/vfx.js` 한 곳이 맡는다. 바뀐 것은 아래 「v63.10.1 변경 요약」 참고.
+> 기준 판: **`[v63.10.2]`**(2026-12-16). v63.10.1 의 **수묵·불티 WebP 시트 3장** 연출은 그대로 두고,
+> **평타·무공의 검궤 '오버레이'를 껐으며**(캐릭터 시트가 이미 검궤를 갖고 있다), **무공 연타 시 모션이
+> 첫 컷(낮게 웅크린 베기)에 붙어 있던 버그**를 고친 판이다. 게임 규칙·좌표·저장 형식·손맛 수치는 그대로다.
+> 바뀐 것은 아래 「v63.10.2 변경 요약」 참고.
 
 ---
 
-## 0-0. v63.10.1 변경 요약 (2026-12-16)
+## 0-0. v63.10.2 변경 요약 (2026-12-16)
+
+**연타 버그 판.** 전진(이동 입력 유지) 상태에서 **호랑이 무공(kc_a5 호랑이 포효파)을 연타**하면
+낮게 웅크려 베는 첫 컷에 캐릭터가 붙어 있고 그 위로 330px 짜리 수묵 검궤가 겹겹이 덮여,
+플레이어가 "캐릭터가 비정상적으로 작아진다"고 느꼈다. **스프라이트 배율 자체는 한 번도 줄지 않았다**(아래 실측) —
+원인은 **① 매 시전마다 모션 시계가 0 으로 되돌아가 첫 컷에 고정**된 것과 **② 평타·무공에 시트 검궤를 한 장 더 얹은 것**이었다.
+
+| 항목 | v63.10.1 | v63.10.2 |
+|---|---|---|
+| 무공 모션 시계 | `castActiveSkill` 이 매 시전마다 `lastMotionSignature = ""` → 스프라이트가 **첫 컷(48)** 에 붙음. 게다가 `drawSpriteFrameAt` 의 v63.9 **공격 타이밍 곡선**이 `sk_` 모션까지 덮어써(`animKey.indexOf("skill")` 검사는 `skill1`·`skill2` 만 잡는다) `attackTimer` 가 매번 0.5 로 되돌아가므로 `elapsed ≈ 0` 고정 | 같은 무공이 재생 중이면 **시계를 이어 간다**. 모션 길이(`SKILL_MOTION frames/fps = 0.5초`)를 다 채운 뒤의 시전에서만 첫 컷부터 다시 휘두른다 → 연타하면 **48→49→50→51 반복** |
+| `sk_` 모션과 공격 곡선 | `sk_kc_a5` 가 공격 곡선에 걸려 첫 컷 고정 | **`isSkillMotion`**(`skill…` 또는 **`sk_…`**)은 곡선에서 제외 — 무공은 자기 fps 로 재생 |
+| 평타·무공 검궤 오버레이 | `spawnSlashArc` 가 모든 동작에 시트 검궤를 그림(무공 341~356px) → 시트 자체 검궤와 **이중**, 연타 시 3~4장 겹침 | **`VFX_ARC_SHEET_ON`** 표에 있는 동작만 그린다 — 지금은 **차지·검기 3종**(`kc_charge`·`sr_charge`·`sr_charge_dash`)만. 평타·무공은 `arcSkipped` 로 세고 **아무것도 그리지 않는다** |
+| 보존 | — | `assets/vfx/slash_kang.webp`·`slash_sae.webp` **파일과 그리기 코드 그대로**(v63.10.3 차지/검기용). `hit_impact`(0~4프레임+4번 후반 페이드)·`vfxLunge`(12/14/22·공중 8)·적 경련·피격 플래시·히트스톱·방향성 카메라 펀치·참격선·스파크·링·암전·잔상 전부 그대로 |
+| 배지·쿼리 | `[v63.10.1]` · `?v=63.10.1` | `[v63.10.2]` — **수정한 파일만**: `js/skills.js` · `js/sprites.js` · `js/vfx.js` · `index.html` |
+
+**실측(수정 전 → 후)**
+- 프레임 배율: 강찬 0·48·49·50·51 컷 모두 **`heroFrameScale` 2.0625**(원근 배율 곱 전). 굽는 배율 `bakedSc` = 배율 × `dq` 로 **항상 일치** — 누적·이중 축소 0건
+- 연타 중 그려진 컷: `[48]` → **`[48, 49, 50, 51]`**
+- 무공 연타 중 검궤 오버레이: 최대 **4장 겹침** → **0장**(`stat().arc 0 · arcSkipped 26`)
+- 캐릭터 픽셀 노출률(무공 순간, 같은 화면 차분): 검궤 1장 **66.8%** · 4장 겹침 **60.4%** → **100%**
+- 시트 아트 자체: 첫 컷(48)은 웅크린 자세라 서기(≈208px)보다 **17% 짧고** 발이 바닥에서 **4~16px** 뜬다(아트 고유값 — 배율 버그 아님). 49~51 컷은 서기와 거의 같다
+
+---
+
+## 0-1. v63.10.1 변경 요약 (2026-12-16)
 
 **그림 판(2차).** v63.10 이 코드로 그리던 **두꺼운 네온 초승달 검궤**와 **뾰족한 다각형 별표(💥) 스파크**를 지우고,
 사용자가 만든 **수묵·불티 투명 WebP 시트 3장**(`assets/vfx/slash_kang.webp`·`slash_sae.webp`·`hit_impact.webp`)을
@@ -37,7 +62,7 @@
 
 ---
 
-## 0-1. v63.10 변경 요약 (2026-12-15)
+## 0-2. v63.10 변경 요약 (2026-12-15)
 
 **타격감 판(1차).** 때리는 맛을 화면으로 만든 판이다. 평타·특수·무공이 **실제로 휘두르는 순간**에 맞춰
 캐릭터 체급의 1.5~2배 크기 **초승달 검궤**가 그려지고, 맞은 적은 **경련 + 흰 플래시**로 튕기며,
@@ -68,7 +93,7 @@
 
 ---
 
-## 0-2. v63.9.1 변경 요약 (2026-12-15)
+## 0-3. v63.9.1 변경 요약 (2026-12-15)
 
 **DEV 도구 판.** 모바일 가로(780×310·844×390)에서 캐릭터 18종·동작 칩이 가로로 잘려 **오른쪽 끝 항목을 고를 수 없던 문제**를
 `[◀] [<select>] [▶]` 구조로 바꿔 없앴다. 손대지 않은 것: v63.9 이동 감속·공격 타이밍·히트스톱, v63.8.1 모바일 비율(`--ui-s`)·`⛶ 전체화면`·`100dvh`,
@@ -89,7 +114,7 @@ v63.7 `cave2` 보스방, `js/main.js`(따라서 `window.__v639` 검수 훅도 �
 
 ---
 
-## 0-3. v63.9 변경 요약 (2026-12-15)
+## 0-4. v63.9 변경 요약 (2026-12-15)
 
 **손맛(조작감) 판.** 걸음을 뗄 때 미끄러지는 짧은 마찰, 공격의 선딜→휘두름 프레임 대비,
 적에게 실제로 맞는 순간의 50ms 히트스톱을 넣었다. 좌표·저장 형식·화면 배치·에셋은 손대지 않았고,
@@ -114,7 +139,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-4. v63.8.1 변경 요약 (2026-12-15)
+## 0-5. v63.8.1 변경 요약 (2026-12-15)
 
 **폰을 가로로 눌렀을 때 화면을 가리던 HUD·버튼을 게임 상자 비율에 맞춰 줄이고, 주소창을 걷어낼 `⛶ 전체화면` 버튼을 넣은 판.**
 게임 규칙·좌표·저장 형식은 손대지 않았다. `1024×576` 이상(데스크톱·태블릿 가로)은 **v63.8 과 같은 크기·위치**다.
@@ -134,7 +159,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-5. v63.8 변경 요약 (2026-12-15)
+## 0-6. v63.8 변경 요약 (2026-12-15)
 
 **그림이 서는 자리(발바닥)와 그림자, 그리고 배율을 만질 수 있는 손잡이**를 정리한 판.
 게임 규칙·좌표·저장 형식은 손대지 않았고, v63.7 화면(특히 산적 소굴 두목 하강)은 그대로 보존했다.
@@ -168,7 +193,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-6. v63.7 변경 요약 (2026-12-15)
+## 0-7. v63.7 변경 요약 (2026-12-15)
 
 전라도 산적 소굴(중간보스방, `cave2`)만 **1024×576 한 화면 고정 방**으로 다시 짓고, 두목 산적이 계단 위에서
 작게 대기하다가 암전·대화가 끝난 뒤 계단을 걸어 내려오며 원근으로 커지는 연출을 넣은 판.
@@ -190,7 +215,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-7. v63.6 변경 요약 (2026-12-15)
+## 0-8. v63.6 변경 요약 (2026-12-15)
 
 사용자 지적 3건(동굴에 하늘·달이 보임 / 막 넘어갈 때 배경이 팝 하고 등장 / 첫 로딩이 무김)을 한 판에 고친 판.
 게임 규칙·좌표·저장 형식은 손대지 않았다.
@@ -213,7 +238,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-8. 이전 판(v63.5) 변경 요약 (2026-12-15)
+## 0-9. 이전 판(v63.5) 변경 요약 (2026-12-15)
 
 첫 번째 안전 정리 — 그림을 미리 다 받아 두던 것을 '그 구역에 들어설 때'로 미루고, 파노라마가 이미 덮는
 지면·원경 채우기를 건너뛴 판. 게임 규칙·좌표·저장은 손대지 않았다.
@@ -285,7 +310,7 @@ chokgwi-yeon/
 | 9 | `js/hud.js` | 최상단 듀얼 HUD(강찬·새령)·미니맵·퀘스트 칸·화면 배율(--ui-s)·터치 스크롤 가드 | 642 | 50 |
 | 10 | `js/world.js` | 스탯 계산·도/막 진행·구역(enterZone) 생성 | 577 | 20 |
 | 11 | `js/enemies.js` | 요괴 정의(산적·귀신·구미호·도깨비)·스폰·드롭 | 285 | 26 |
-| 12 | `js/skills.js` | 무공 발동·스킬 연출·콤보 슬롯·커맨드 무공 이기어검 | 1212 | 62 |
+| 12 | `js/skills.js` | 무공 발동·스킬 연출·콤보 슬롯·커맨드 무공 이기어검 (+[v63.10.2] 연타 시 모션 시계 유지) | 1240 | 63 |
 | 13 | `js/ui.js` | 무공창·마을 상점·조선 10도 지도·메뉴 패널 | 415 | 13 |
 | 14 | `js/player.js` | 커맨드 무공 판정·키/터치 입력·이동·교대·기본 콤보·차지 (+[v63.10.1] 전진 스텝·숫자 상한) | 937 | 69 |
 | 15 | `js/combat.js` | 타격 판정·피격·적 원거리 공격·적 특수기 (v63.10.1: 근접 별표 시트 제거) | 413 | 9 |
@@ -295,10 +320,10 @@ chokgwi-yeon/
 | 19 | `js/render-world.js` | 봉인 호랑이·토템·NPC/주민/드롭 그리기·캐릭터 실루엣 | 544 | 17 |
 | 20 | `js/assets.js` | 에셋 레지스트리(스프라이트·배경·아틀라스)·프리로드(preloadSpriteSet)·지연 로드·막 전환 암전·광원 | 1175 | 42 |
 | 21 | `js/animation.js` | 모션 키·스킬 연출 정의(SKILL_MOTION/FX)·부드러운 애니 선택 | 214 | 12 |
-| 22 | `js/sprites.js` | 고화질(Lanczos) 프레임 굽기·캐릭터 시트 캐시·프레임 그리기 | 617 | 32 |
+| 22 | `js/sprites.js` | 고화질(Lanczos) 프레임 굽기·캐릭터 시트 캐시·프레임 그리기 (+[v63.10.2] `sk_` 모션은 공격 곡선 제외) | 623 | 32 |
 | 23 | `js/render-player.js` | 원근(depth)·회피 잔상·플레이어 그리기 | 253 | 16 |
 | 24 | `js/render-enemy.js` | 적 스프라이트 그리기·적 탄막·검기/베기 이펙트·[v63.10] 적 경련/피격 플래시·[v63.10.1] 말풍선 상한 | 477 | 18 |
-| 25 | `js/vfx.js` | **`[v63.10.1]`** 전투 연출 — 수묵 시트 검궤/임팩트·참격선·스파크·충격파 링·카메라 펀치·암전 대비·전진 스텝·잔상 | 771 | 60 |
+| 25 | `js/vfx.js` | 전투 연출 — 수묵 시트 검궤/임팩트·참격선·스파크·충격파 링·카메라 펀치·암전 대비·전진 스텝·잔상 (+[v63.10.2] 평타·무공 검궤 오버레이 OFF) | 795 | 61 |
 | 26 | `js/draw.js` | 한 프레임 렌더 순서(draw) — 배경→구조물→캐릭터→HUD→암전 (+[v63.10] 펀치·연출 3줄, +[v63.10.1] 숫자 오프셋) | 423 | 1 |
 | 27 | `js/prologue.js` | 프롤로그 컷신(5장면)·타이틀 화면·이어하기·부팅(bootLoad) | 520 | 46 |
 | 28 | `js/editor.js` | DEV 맵 에디터 (상태·조이스틱 + 팔레트·배치·내보내기) — 아래 NOTE 참조 | 1462 | 100 |
@@ -369,7 +394,7 @@ chokgwi-yeon/
 
 ### `js/skills.js` — 무공 발동·스킬 연출·콤보 슬롯·커맨드 무공 이기어검
 
-전역 62개: `cutinTimeout`, `triggerSkillCutin`, `spawnSkillVisuals`, `FX_KEY_ALIAS`, `fxResolve`, `spawnSpriteFx`, `spawnSkillFx`, `drawSpriteFx`, `drawSkillShapeFx`, `castActiveSkill`, `castEquippedSkill`, `COMBO_MAX`, `COMBO_SPECIALS`, `COMBO_IDX`, `SK_ICON_POS`, `SK_ICON_OF`, `skIconOf`, `skIconVars`, `skIconHtml`, `skActMapCache`, `skActOf`, `comboActions`, `comboSlots`, `castComboSlot`, `slotsReady`, `skBtnSig`, `updateSkillButtons`, `SK_REFILL`, `skRefillT`, `skMaskSt`, `skFlash`, `dgMaskSt`, `dodgeBtnTick`, `skBtnTick`, `renderComboEditor`, `YIGI`, `yigi`, `YIGI_SPRITES`, `YIGI_CACHE`, `YIGI_SWORD_SRC`, `YIGI_SWORD_ASPECT`, `YIGI_SWORD_LEN`, `yigiEnemyPoint`, `yigiAlive`, `yigiNearEnemies`, `yigiPickTarget`, `castYiGiSword`, `yigiUpdateCast`, `yigiLaunch`, `yigiUpdateFlight`, `yigiDissipate`, `updateYigiSwords`, `YIGI_SWORD_ANGLE_STEPS`, `YIGI_SWORD_PAD`, `YIGI_SWORD_ATLAS`, `yigiSwordAtlas`, `drawSwordSprite`, `drawYigiSword`, `drawYigiCastAura`, `drawKangchanCastSprite`, `yigiBtnSig`, `updateYigiButton`
+전역 63개: `cutinTimeout`, `triggerSkillCutin`, `spawnSkillVisuals`, `FX_KEY_ALIAS`, `fxResolve`, `spawnSpriteFx`, `spawnSkillFx`, `drawSpriteFx`, `drawSkillShapeFx`, `skillMotionDone` ([v63.10.2] 연타 시 모션 시계 판단), `castActiveSkill`, `castEquippedSkill`, `COMBO_MAX`, `COMBO_SPECIALS`, `COMBO_IDX`, `SK_ICON_POS`, `SK_ICON_OF`, `skIconOf`, `skIconVars`, `skIconHtml`, `skActMapCache`, `skActOf`, `comboActions`, `comboSlots`, `castComboSlot`, `slotsReady`, `skBtnSig`, `updateSkillButtons`, `SK_REFILL`, `skRefillT`, `skMaskSt`, `skFlash`, `dgMaskSt`, `dodgeBtnTick`, `skBtnTick`, `renderComboEditor`, `YIGI`, `yigi`, `YIGI_SPRITES`, `YIGI_CACHE`, `YIGI_SWORD_SRC`, `YIGI_SWORD_ASPECT`, `YIGI_SWORD_LEN`, `yigiEnemyPoint`, `yigiAlive`, `yigiNearEnemies`, `yigiPickTarget`, `castYiGiSword`, `yigiUpdateCast`, `yigiLaunch`, `yigiUpdateFlight`, `yigiDissipate`, `updateYigiSwords`, `YIGI_SWORD_ANGLE_STEPS`, `YIGI_SWORD_PAD`, `YIGI_SWORD_ATLAS`, `yigiSwordAtlas`, `drawSwordSprite`, `drawYigiSword`, `drawYigiCastAura`, `drawKangchanCastSprite`, `yigiBtnSig`, `updateYigiButton`
 
 ### `js/ui.js` — 무공창·마을 상점·조선 10도 지도·메뉴 패널
 
@@ -420,11 +445,14 @@ chokgwi-yeon/
 
 전역 19개: `drawSpeechBubble`, `enemySpriteKey`, `enemyStandoff`, `enemyReach`, `enemySpriteScale`, `enemyAnimPick`, `drawEnemySprite`, `drawEnemyShots`, `charHeadTop`, `drawEnemy`, `fxSlashSheet`, `drawSlashCell`, `drawCrescentSlash`, `drawSwordWave`, `drawHairpin`, `RENDER_POOL`, `RENDER_ORDER`, `RK_PROP`, `drawWalkBoundsDebug`
 
-### `js/vfx.js` — **[v63.10.1]** 전투 연출(수묵 시트 검궤·임팩트·참격선·스파크·충격파 링·카메라 펀치·암전 대비·전진 스텝·잔상)
+### `js/vfx.js` — **[v63.10.2]** 전투 연출(수묵 시트 검궤·임팩트·참격선·스파크·충격파 링·카메라 펀치·암전 대비·전진 스텝·잔상)
 
-전역 60개: `VFX_CAP_ARC` · `VFX_CAP_LINE` · `VFX_CAP_SPARK` · `VFX_CAP_RING` · `VFX_CAP_DUST` · **`VFX_CAP_IMPACT`** · `VFX_GHOST_MAX` ·
+> [v63.10.2] 시트 검궤 오버레이는 **`VFX_ARC_SHEET_ON` 에 있는 동작만** 그린다(지금은 차지·검기 3종).
+> 평타·무공은 캐릭터 시트에 이미 검궤가 있어 그리지 않으며, `stat().arcSkipped` 로 센다.
+
+전역 61개: `VFX_CAP_ARC` · `VFX_CAP_LINE` · `VFX_CAP_SPARK` · `VFX_CAP_RING` · `VFX_CAP_DUST` · **`VFX_CAP_IMPACT`** · `VFX_GHOST_MAX` ·
 `VFX_KNOCK_HEAVY` · `VFX_DIM_ALPHA` · `VFX_PAL` · `VFX_COL` · `vfxCol` · `VFX_ARC` · `VFX_LINE` · `VFX_SPARK` · `VFX_RING` · `VFX_DUST` · **`VFX_IMPACT`** ·
-`VFX_PUNCH` · `VFX_DIM` · `VFX_STAT` · `VFX_HOLD` · `VFX_MOVE` · `VFX_DASH_KINDS` · **`VFX_SHEET` · `VFX_SHEET_VER` · `VFX_SHEET_VARY` · `VFX_LUNGE_MAX` · `VFX_POPUP` · `VFX_BUBBLE`** ·
+`VFX_PUNCH` · `VFX_DIM` · `VFX_STAT` · `VFX_HOLD` · `VFX_MOVE` · `VFX_DASH_KINDS` · **`VFX_ARC_SHEET_ON`** · **`VFX_SHEET` · `VFX_SHEET_VER` · `VFX_SHEET_VARY` · `VFX_LUNGE_MAX` · `VFX_POPUP` · `VFX_BUBBLE`** ·
 `vfxArcSpec` · `vfxDepthScale` · `spawnSlashArc` · `vfxMarkSwing` · `vfxTrailGhosts` · `vfxHit` · **`vfxImpact`** · `vfxLine` · `vfxSparks` ·
 `vfxRing` · `vfxDust` · `vfxDim` · `vfxPunch` · `vfxPunchX` · `vfxPunchY` · `vfxSwingKind` · `vfxSwingDone` · `vfxSwingQ` ·
 `vfxSwingTick` · `vfxTick` · `drawImpactDim` · `drawSlashArcs` · `vfxDrawArc` · `drawImpactFx` ·
@@ -507,6 +535,15 @@ chokgwi-yeon/
   - 카메라 펀치는 **`vfxPunch(dir, amp)`** 로만 건다. 값은 더하지 않고 `Math.max`(센 쪽)만 남기며, 그리기는 `draw()` 의
     바깥 translate 한 곳에서만 더한다(HUD·DOM 은 흔들리지 않는다). 히트스톱·공격 타이밍 수치는 v63.9 그대로다.
 
+- **[v63.10.2] 연타 버그를 다시 만들지 않기 위한 세 줄**
+  - 시트 검궤는 **`VFX_ARC_SHEET_ON` 에 있는 동작만** 그린다. 평타·무공(`kc1..kc4`·`sr1..sr4`·`skill`)을 여기에 넣으면
+    캐릭터 시트 검궤와 **이중**이 되고, 연타 시 3~4장이 겹쳐 캐릭터가 덮인다. 새 연출이 필요하면 표에 동작을 추가한다.
+  - **무공 모션(`sk_…`)은 공격 타이밍 곡선을 타지 않는다.** `castActiveSkill` 이 매 시전마다 `attackTimer` 를
+    0.5 로 되돌리므로, 곡선에 걸리면 `elapsed ≈ 0` 이 되어 첫 컷(낮게 웅크린 베기)에 붙는다.
+  - 같은 무공을 연타할 때 **`lastMotionSignature` 를 매번 지우지 않는다**(`skillMotionDone()` 으로 모션 길이를
+    채운 뒤에만 되돌린다). 스프라이트 배율(`heroFrameScale`)은 건드리지 않는다 — 배율은 컷별 상수이고
+    원근(`dq`)만 곱해진다(실측: 0·48·49·50·51 컷 모두 2.0625).
+
 ## 5. 전역 상태 — 손대기 전에 읽을 것
 
 | 전역 | 정체 |
@@ -586,7 +623,7 @@ chokgwi-yeon/
 | `assets/sprites/buildings/` | 8 | blacksmith.webp, clinic.webp, house_derelict.webp, house_thatch.webp, office.webp, shrine.webp, tavern.webp, yangban.webp |
 | `assets/sprites/fx/` | 5 | darkQi.webp, impact.webp, sacredSeal.webp, slashArc.webp, spiralBurst.webp |
 | `assets/sprites/hanok/` | 6 | hanok_annex.webp, hanok_gate.webp, hanok_l.webp, hanok_main.webp, hanok_thatch.webp, hanok_wallgate.webp |
-| `assets/vfx/` | 3 | **slash_kang.webp, slash_sae.webp, hit_impact.webp** — 960×640 투명 WebP, 3열×2행(칸 320×320), 앞 5프레임만 사용 |
+| `assets/vfx/` | 3 | **slash_kang.webp, slash_sae.webp, hit_impact.webp** — 480×320 투명 WebP(3열×2행, 칸 160×160), 앞 5프레임만 사용. **[v63.10.2] `slash_kang`·`slash_sae` 는 지금 차지·검기에서만 쓰이고, 평타·무공에서는 그리지 않는다**(파일은 삭제 금지 — v63.10.3 용) |
 | `assets/ui/` | 7 | gear_atlas.webp, hud_frame_kc.webp, hud_frame_sr.webp, ink.webp, prologue_bg.jpg, sk_atlas.webp, title_anim.webp |
 
 ---
@@ -676,6 +713,8 @@ python3 -m http.server 8811 --bind 127.0.0.1 --directory .   # 저장소 루트�
       `window.__v6310.arcs()` 의 `tier` 가 1타~3타 1, 막타·특수 2, 차지·무공 3 으로 뜬다
 - [ ] **[v63.10] 휘두름 구간과 검궤가 맞는다** — 공격 중 `attackNow().q` 가 `PLAYER_HIT_PROGRESS - 0.05` 를 넘는 순간
       `arcs()` 가 **한 번만** 늘어난다(한 공격에 검궤 1장). 연타해도 공격마다 1장
+      ※ **[v63.10.2] 평타·무공은 오버레이를 그리지 않는다** — 지금 이 항목은 `spawnSlashArc('kc_charge')` 같은
+      **차지·검기**에서 확인한다(평타·무공은 `arcs()` 가 늘지 않고 `stat().arcSkipped` 가 는다)
 - [ ] **[v63.10] 캐릭터 색 대비** — 강찬 검궤 `pal:"kangchan"`(외곽 주황 + 중심 흰금) · 새령 `pal:"saeryeong"`(외곽 자줏·청색 + 중심 청백)
 - [ ] **[v63.10] 적 경련 · 피격 플래시** — `flash()` 의 `flash` 가 약타 0.042 · 막타 0.058, `amp` 3·5.
       히트스톱(`hitstop>0`) 동안 그 적의 픽셀 무게중심이 **좌우 3px 이상** 흔들린다(안 흔들리면 경련이 꺼진 것)
@@ -695,7 +734,8 @@ python3 -m http.server 8811 --bind 127.0.0.1 --directory .   # 저장소 루트�
       `frameOf(0.95)` 의 `alpha` 가 **0.5**, `frameOf(1)` 이 **0**. 오래 때려도 `stat().frameMax`·`impactFrameMax` 가 **4**,
       `stat().alphaMin` 이 **0** (6번 칸을 그리는 경로가 없다)
 - [ ] **[v63.10.1] 타수 변주** — `arcs()` 의 `rot`·`size` 가 1타(kc1 0.00/1.00) → 2타(kc2 −0.22/0.97) → 막타(kc4 −0.10/1.12)로
-      갈라지고, 3등급(무공)은 `size` 가 340 안팎(1타 200 안팎의 1.7배)
+      갈라지고, 3등급은 `size` 가 340 안팎(1타 200 안팎의 1.7배)
+      ※ **[v63.10.2] 부터** 이 변주는 **차지·검기**(`kc_charge`·`sr_charge`)에서만 보인다 — 평타·무공은 오버레이 0장
 - [ ] **[v63.10.1] 방향 반전** — 왼쪽 보기 공격에서 검궤 그림이 좌우 뒤집혀 캐릭터 앞쪽에 붙는다(월드 좌표 기준 `arcs()[i].facing = -1`)
 - [ ] **[v63.10.1] 수묵 임팩트** — 근접 적중마다 `counts().impact` 가 늘고 `impactSheet()` 의 좌표가 **피격 적 몸통**(`y − 104`),
       크기 약타 146 / 막타 196 안팎. 옛 뾰족한 별표(`assets/sprites/fx/impact.webp`)가 근접 적중에서 **더 이상 찍히지 않는다**
@@ -711,5 +751,16 @@ python3 -m http.server 8811 --bind 127.0.0.1 --directory .   # 저장소 루트�
       `punch(1,4.0)`→**약 4.6px**, 막타 암전 `dim().alpha` **0.30** · `t 0.055`, 막타 넉백 ×1.35, 링·흙먼지·참격선·잔상 그대로
 - [ ] **[v63.10.1] 상한·프레임** — 적 8명 동시 강타에도 `impact ≤ 10` 포함 모든 `counts()` 가 상한 이하,
       평균 프레임 **60fps**(실측 60.9 / 59.8)
+- [ ] **[v63.10.2] 전진+호랑이 무공 연타에 스프라이트가 작아지지 않는다** — 이동을 누른 채 `castActiveSkill(kc_a5)` 를
+      80ms 간격으로 20번 부르면 그려지는 컷이 **48·49·50·51 전부**(48 하나만 나오면 첫 컷 고정 회귀),
+      `heroFrameScale('kangchan', cfg, 0/48/49/50/51)` 이 **모두 2.0625**(값이 갈라지면 배율 회귀)
+- [ ] **[v63.10.2] 평타·무공에 시트 검궤 오버레이가 없다** — 평타 6회·무공 연타 후 `stat().arc` 가 **0**,
+      `stat().arcSkipped` 가 증가. 화면에서 칼이 지나간 자리는 **캐릭터 시트 그림 한 겹**만 보인다
+- [ ] **[v63.10.2] 차지·검기 검궤는 살아 있다** — `__v6310.preview('kc_charge')`/`spawnSlashArc('kc_charge')` 뒤
+      `arcs().length` 가 **1**(`VFX_ARC_SHEET_ON` 에서 차지·검기만 켜 둔 상태)
+- [ ] **[v63.10.2] 나머지 타격감은 v63.10.1 그대로** — `hit_impact`(0~4프레임) · `lunge`(12/14/22·공중 8) ·
+      적 경련·피격 플래시·히트스톱·카메라 펀치·참격선·스파크·링·암전·잔상이 전부 이전과 같은 값
+- [ ] **[v63.10.2] 발바닥 앵커·그림자·튜닝 패널 회귀 없음** — `__v638.footProbe(...)` 의 `footDy −3~+2`,
+      `setTune('kangchan','idle',{scale:1.10})` 이 정확히 1.10배, DEV 패널 `◀▶`·드롭다운이 그대로 동작
 - [ ] GitHub Pages(`https://frogkws747.github.io/chokgwi-yeon/`)에서 같은 항목 재확인
 

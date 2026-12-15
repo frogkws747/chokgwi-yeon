@@ -542,10 +542,16 @@
         //   공격 진행도(attackTimer)를 곡선에 태워 "선딜 구간은 천천히, 타격 뒤는 빠르게" 컷을 넘긴다.
         //   두 곡선의 꼭짓점이 바로 타격 시점(PLAYER_HIT_PROGRESS)이라, 판정이 터지는 순간의 컷은 v63.8 과 같다.
         //   공중(jump…·skill…) 모션은 v63.8 그대로 둔다 — 체공·시전 시간과 엮여 있어 따로 다룬다.
+        // [v63.10.2] 🐯 무공 모션 키는 `sk_kc_a5` 라 위 `skill` 검사에 걸리지 않아, 이 곡선이
+        //   무공 모션까지 덮어썼다. castActiveSkill 이 매 시전마다 attackTimer 를 0.5 로 되돌리므로
+        //   q 는 늘 0 근처 → elapsed ≈ 0 → **첫 컷(낮게 웅크린 베기 컷 48)** 만 계속 그려졌다.
+        //   (호랑이 무공 연타 시 '캐릭터가 작아진' 것처럼 보인 직접 원인)
+        //   무공(sk_) 모션은 자기 시계(SKILL_MOTION fps)를 쓰게 되돌린다.
+        const isSkillMotion = animKey.indexOf("skill") === 0 || animKey.indexOf("sk_") === 0;
         if (!anim.loop && isAttacking && attackKind && player && player.attackKind === attackKind &&
             player.attackMaxTimer > 0 && (charKey === "kangchan" || charKey === "saeryeong") &&
             PLAYER_HIT_PROGRESS[attackKind] !== undefined &&
-            animKey.indexOf("jump") !== 0 && animKey.indexOf("skill") !== 0) {
+            animKey.indexOf("jump") !== 0 && !isSkillMotion) {
           const q = 1 - Math.max(0, Math.min(1, player.attackTimer / player.attackMaxTimer));
           elapsed = attackTimingProgress(q, PLAYER_HIT_PROGRESS[attackKind]) * player.attackMaxTimer;
         }

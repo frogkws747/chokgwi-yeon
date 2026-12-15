@@ -4,6 +4,9 @@
  *            관통 참격선 · 스파크 · 적 경련/피격 플래시 · 방향성 카메라 펀치 · 강타 암전 대비 ·
  *            전진 스텝(Lunge) · 다수 피격 말풍선/데미지 숫자 완화 · 전진 베기 잔상
  *
+ * [v63.10.2] 평타·무공의 검궤 오버레이는 그리지 않는다 — 캐릭터 시트가 이미 검궤를 갖고 있고,
+ *            연타 시 3~4장이 겹쳐 캐릭터를 덮었다(VFX_ARC_SHEET_ON = 차지·검기만).
+ *
  * 무빌드 클래식 스크립트 — import/export 금지. index.html 이 이 순서대로 불러오며
  * 모든 전역 변수·함수는 다른 js 파일과 그대로 공유된다. 자세한 규칙은 SPEC.md.
  *
@@ -28,6 +31,7 @@
    vfxSwingTick, vfxTick, drawSlashArcs, drawImpactFx, drawImpactDim, vfxPunchX, vfxPunchY, vfxDrawArc
    ★ VFX_SHEET, VFX_SHEET_VER, vfxSheetLoad, vfxSheetReady, vfxDrawSheetFrame, vfxFrameOf, vfxSheetSpec
    ★ VFX_CAP_IMPACT, VFX_IMPACT, vfxImpact, ★ VFX_LUNGE_MAX, vfxLunge
+   ★ VFX_ARC_SHEET_ON ([v63.10.2] 시트 검궤를 그릴 동작 목록)
    ★ VFX_POPUP, vfxPopupSlot, ★ VFX_BUBBLE, vfxBubbleSlot
    ------------------------------------ */
 
@@ -234,7 +238,7 @@
     // 강타 암전 대비 오버레이
     const VFX_DIM = { t: 0, dur: 0, alpha: VFX_DIM_ALPHA };
     // 검수용 계수 — 상한 검증(다수 적 동시 타격)에 쓴다
-    const VFX_STAT = { arc: 0, line: 0, spark: 0, peakArc: 0, peakSpark: 0, peakLine: 0, hits: 0,
+    const VFX_STAT = { arc: 0, arcSkipped: 0, line: 0, spark: 0, peakArc: 0, peakSpark: 0, peakLine: 0, hits: 0,
       impact: 0, peakImpact: 0, lunge: 0, lungeMax: 0, lastLunge: 0, lungeBlocked: 0,
       drawn: 0, frameMax: 0, impactFrameMax: 0, alphaMin: 1 };
     let VFX_HOLD = null;   // DEV 검수용 — 숫자면 그 진행도에서 이펙트를 얼려 둔다(null = 정상)
@@ -274,6 +278,15 @@
     };
     // 전진 베기·돌진 구간 — 이 동작에서는 잔상 2~3장을 남긴다
     const VFX_DASH_KINDS = ["kc_headbutt_kick", "kc_run", "kc_sweep", "sr_run", "kc_charge", "sr_charge", "sr_charge_dash"];
+    // ═══════════════════════════════════════════════════════════════════════
+    // [v63.10.2] 🚫 평타·무공의 검궤 '오버레이'를 끈다 — 캐릭터 시트가 이미 검궤를 갖고 있다.
+    //   강찬·새령 공격 시트(40~59번 컷)에는 칼이 지나간 자리가 그림으로 들어 있어서,
+    //   그 위에 330~356px 짜리 수묵 검궤를 또 얹으면 (1) 검궤가 둘이 되고
+    //   (2) 특히 무공을 연타할 때 3~4장이 겹쳐 캐릭터가 통째로 덮여 '작아진' 것처럼 보였다.
+    //   → 아래 표에 **있는 동작만** 시트 검궤를 그린다(지금은 차지·검기 3종만).
+    //   ※ 파일(assets/vfx/slash_kang·slash_sae.webp)과 그리기 코드는 그대로 둔다 —
+    //     v63.10.3 차지/검기 연출에서 이 표에 동작을 추가하면 바로 되살아난다.
+    const VFX_ARC_SHEET_ON = { kc_charge: 1, sr_charge: 1, sr_charge_dash: 1 };
     function vfxArcSpec(kind) {
       return VFX_MOVE[kind] || VFX_MOVE.kc1;
     }
@@ -306,6 +319,13 @@
       a.size = Math.round(spec[2] * ds * 1.85 * vs.sc);
       a.rot = spec[4] * 0.34 + vs.rot;
       a.dx = Math.round(a.size * 0.17);
+      // [v63.10.2] 평타·무공은 시트에 이미 검궤가 있다 — 오버레이는 만들지 않는다.
+      //   (잔상은 그대로 남긴다: 돌진·전진 베기의 궤적은 시트 그림에 없는 정보다)
+      if (!VFX_ARC_SHEET_ON[k]) {
+        VFX_STAT.arcSkipped += 1;
+        if (VFX_DASH_KINDS.indexOf(k) >= 0) vfxTrailGhosts(spec[0] >= 3 ? 3 : 2);
+        return null;
+      }
       if (VFX_ARC.length >= VFX_CAP_ARC) VFX_ARC.shift();
       VFX_ARC.push(a);
       VFX_STAT.arc += 1;
@@ -718,7 +738,7 @@
         counts: () => ({ arc: VFX_ARC.length, line: VFX_LINE.length, spark: VFX_SPARK.length,
           ring: VFX_RING.length, dust: VFX_DUST.length, impact: VFX_IMPACT.length,
           ghost: (typeof player !== "undefined" && player) ? player.afterimages.length : 0 }),
-        stat: () => ({ arc: VFX_STAT.arc, line: VFX_STAT.line, spark: VFX_STAT.spark, hits: VFX_STAT.hits,
+        stat: () => ({ arc: VFX_STAT.arc, arcSkipped: VFX_STAT.arcSkipped, line: VFX_STAT.line, spark: VFX_STAT.spark, hits: VFX_STAT.hits,
           peakArc: VFX_STAT.peakArc, peakLine: VFX_STAT.peakLine, peakSpark: VFX_STAT.peakSpark,
           impact: VFX_STAT.impact, peakImpact: VFX_STAT.peakImpact,
           drawn: VFX_STAT.drawn, frameMax: VFX_STAT.frameMax, impactFrameMax: VFX_STAT.impactFrameMax,
@@ -763,7 +783,7 @@
         reset: () => { VFX_ARC.length = 0; VFX_LINE.length = 0; VFX_SPARK.length = 0; VFX_RING.length = 0; VFX_DUST.length = 0;
           VFX_IMPACT.length = 0;
           VFX_DIM.t = 0; VFX_DIM.dur = 0; VFX_PUNCH.x = 0; VFX_PUNCH.y = 0; VFX_PUNCH.vx = 0; VFX_PUNCH.vy = 0;
-          VFX_STAT.arc = VFX_STAT.line = VFX_STAT.spark = VFX_STAT.hits = 0;
+          VFX_STAT.arc = VFX_STAT.arcSkipped = VFX_STAT.line = VFX_STAT.spark = VFX_STAT.hits = 0;
           VFX_STAT.impact = VFX_STAT.peakImpact = 0;
           VFX_STAT.drawn = VFX_STAT.frameMax = VFX_STAT.impactFrameMax = 0; VFX_STAT.alphaMin = 1;
           VFX_STAT.lunge = VFX_STAT.lungeMax = VFX_STAT.lastLunge = VFX_STAT.lungeBlocked = 0;

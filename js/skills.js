@@ -355,6 +355,16 @@
       ctx.restore();
     }
 
+    // [v63.10.2] 무공 모션이 제 길이(indices/fps)를 다 재생했는지 — 연타 중 재시전 판단용
+    function skillMotionDone(id) {
+      try {
+        const m = SKILL_MOTION[id];
+        if (!m || !m.frames || !m.frames.length) return true;
+        const dur = m.frames.length / (m.fps || 8);
+        return (state.animTime - motionStartTime) >= dur;
+      } catch (_) { return true; }
+    }
+
     // [v48] 실제 발동은 castActiveSkill 하나로 모으고, 콤보 슬롯과 장착 슬롯이 함께 쓴다
     function castActiveSkill(skill) {
       if (player.hurtTimer > 0 || player.knockdownTimer > 0) return false;
@@ -374,10 +384,20 @@
       const totalDmg = Math.round(skill.baseDmg * (1 + (lv - 1) * 0.25) * dmgMult);
       const hitX = player.x + player.facing * 60;
 
+      // [v63.10.2] 🐯 같은 무공을 연타할 때 모션 시계를 매번 0 으로 되돌리면, 스프라이트가
+      //   그 무공의 **첫 컷**에 붙어 버린다. 호랑이 포효파(kc_a5)의 첫 컷(48)은 땅에 낮게
+      //   웅크려 베는 자세라 서기(체급 ≈208px)보다 짧게 그려지고 발도 바닥에서 몇 px 뜬다 —
+      //   연타하는 동안 그 컷만 계속 보여 '캐릭터가 작아진' 것처럼 읽혔다.
+      //   → 같은 무공이 아직 재생 중이면 시계를 이어 가고, 모션 길이를 다 채운 뒤의 시전에서만
+      //     다시 첫 컷부터 휘두른다(연타하면 48→51 을 계속 이어서 휘두르는 모양이 된다).
+      const sameSkillPlaying = (player.skillId === skill.id) && (player.skillActiveTimer > 0);
+      const motionDone = sameSkillPlaying && skillMotionDone(skill.id);
+
       player.attackTimer = s36(0.5);
       player.attackMaxTimer = s36(0.5);
       player.skillActiveTimer = s36(0.8);
-      lastMotionSignature = ""; player.skillId = skill.id;
+      if (!sameSkillPlaying || motionDone) lastMotionSignature = "";
+      player.skillId = skill.id;
       player.skillColor = skill.color;
       player.skillAuraScale = 1.15 + skill.cost * 0.12;
       player.attackKind = state.activeChar === "kangchan" ? "kc4" : "sr3";
@@ -385,7 +405,9 @@
 
       triggerSkillCutin(state.activeChar, skill.name, lv, skill.cost);
       spawnSkillVisuals(skill, hitX);
-      // [v63.10] 무공 발동 — 가장 두꺼운 초승달 검궤 한 장(막타와 같은 방향성 카메라 펀치도 함께)
+      // [v63.10.2] 무공 발동 — 시트 검궤 오버레이는 만들지 않는다(VFX_ARC_SHEET_ON 참고).
+      //   캐릭터 시트의 오의 컷에 이미 큰 검궤가 그려져 있어, 오버레이를 또 얹으면
+      //   연타 시 3~4장이 겹쳐 캐릭터가 통째로 덮였다. 차지·검기(v63.10.3)는 그대로 남긴다.
       spawnSlashArc("skill");
       vfxMarkSwing();
 

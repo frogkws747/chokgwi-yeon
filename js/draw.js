@@ -255,14 +255,16 @@
         }
 
         // 4) 굵은 데미지 숫자 + 기술명 팝업
-        const floatY = cy - 16 - prog * 28;
+        //   [v63.10.1] 다수 적 동시 피격이면 vfxPopupSlot 이 준 dx·dy 만큼 비켜 찍는다(주인공을 덮지 않게)
+        const tdx = ef.dmgDx || 0, tdy = ef.dmgDy || 0;
+        const floatY = cy - 16 - prog * 28 + tdy;
         if (ef.dmgText) {
           ctx.font = ef.crit ? "900 22px 'Malgun Gothic', sans-serif" : "bold 16px 'Malgun Gothic', sans-serif";
           ctx.textAlign = "center";
           ctx.fillStyle = "rgba(0,0,0,0.78)";
-          ctx.fillText(ef.dmgText, ef.x + 1.5, floatY + 1.5);
+          ctx.fillText(ef.dmgText, ef.x + tdx + 1.5, floatY + 1.5);
           ctx.fillStyle = ef.crit ? "#fde047" : "#ffffff";
-          ctx.fillText(ef.dmgText, ef.x, floatY);
+          ctx.fillText(ef.dmgText, ef.x + tdx, floatY);
         }
         if (ef.text) {
           ctx.font = ef.big ? "900 21px 'Malgun Gothic', sans-serif" : "bold 12px 'Malgun Gothic', sans-serif";
@@ -272,13 +274,13 @@
             ctx.lineWidth = 5;
             ctx.lineJoin = "round";
             ctx.strokeStyle = "rgba(8, 10, 20, 0.92)";
-            ctx.strokeText(ef.text, ef.x, ty);
+            ctx.strokeText(ef.text, ef.x + tdx, ty);
           } else {
             ctx.fillStyle = "rgba(0,0,0,0.72)";
-            ctx.fillText(ef.text, ef.x + 1, ty + 1);
+            ctx.fillText(ef.text, ef.x + tdx + 1, ty + 1);
           }
           ctx.fillStyle = ef.color;
-          ctx.fillText(ef.text, ef.x, ty);
+          ctx.fillText(ef.text, ef.x + tdx, ty);
         }
         ctx.restore();
       });

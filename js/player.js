@@ -595,6 +595,16 @@
 
     function spawnEffect(x, y, z, color, radius = 24, text = "", opts = {}) {
       if (effects.length > 42) effects.shift();
+      // [v63.10.1] 다수 적 동시 피격 — 짧은 창 안에서는 데미지 숫자를 상한까지만, 나머지는 계단식 오프셋
+      //   (숫자·기술명이 주인공 몸통을 덮지 않게. 연출 자체는 그대로 찍는다)
+      let dmgText = opts.dmgText || "";
+      let dmgDx = 0, dmgDy = 0;
+      let labelText = text || "";
+      if (dmgText || labelText) {
+        const slot = (typeof vfxPopupSlot === "function") ? vfxPopupSlot(labelText, !!dmgText) : { dx: 0, dy: 0, text: labelText };
+        if (!slot) { dmgText = ""; labelText = ""; }         // 창 안 상한을 넘었다 — 글자만 생략(연출은 그대로)
+        else { dmgDx = slot.dx; dmgDy = slot.dy; labelText = slot.text; }
+      }
       const angle = opts.angle !== undefined ? opts.angle : (Math.random() - 0.5) * 1.1;
       const sparks = opts.sparks ? Array.from({ length: opts.sparks }, () => ({
         ang: Math.random() * Math.PI * 2,
@@ -606,12 +616,14 @@
         alpha: 1,
         life: opts.life || 0.30,
         maxLife: opts.life || 0.30,
-        text,
+        text: labelText,
         slash: !!opts.slash,
         facing: opts.facing || 1,
         angle,
         sparks,
-        dmgText: opts.dmgText || "",
+        dmgText: dmgText,
+        dmgDx: dmgDx,
+        dmgDy: dmgDy,
         crit: !!opts.crit,
         big: !!opts.big,                  // [v36] 큰 플로팅 텍스트 (반격! 등)
         ring: opts.ring !== false,        // [v32] 기본공격은 시트 충격만 쓰고 코드 링은 끈다
@@ -681,6 +693,7 @@
         player.attackMaxTimer = state.activeChar === "kangchan" ? s36(0.48) : s36(0.38);
         player.attackTimer = player.attackMaxTimer;
         player.hitApplied = false; player.comboStep = 0; player.comboWindow = 0;
+        vfxLunge(8);                                            // [v63.10.1] 공중 약타 — 앞으로 8px
         SFX.sample(state.activeChar === "kangchan" ? "slash_impact" : "sword_small", { vol: 0.66 });
         return;
       }
@@ -694,7 +707,8 @@
         lastMotionSignature = ""; player.attackKind = "kc" + player.comboStep;
         player.attackMaxTimer = player.comboStep === 4 ? s36(0.48) : (player.comboStep === 1 ? s36(0.34) : s36(0.35));
         player.attackTimer = player.attackMaxTimer;
-        player.x += player.facing * (player.comboStep === 3 ? 30 : 16);
+        // [v63.10.1] 순간 전진 스텝 — 1·2타 12px · 3타 14px · 막타(4타) 22px. 벽·물·절벽·박스를 넘지 않는다
+        vfxLunge(player.comboStep === 4 ? 22 : (player.comboStep === 3 ? 14 : 12));
         // [v52] 1·2타 = 쇠붙이 검격 / 3타(회전 참격) = 묵직한 충격 / 4타(발차기 마무리) = 육중한 타격
         SFX.sample(player.comboStep === 4 ? "heavy" : (player.comboStep === 3 ? "slash_impact" : "slash_metal"), { vol: 0.7 });
       } else {
@@ -702,7 +716,8 @@
         lastMotionSignature = ""; player.attackKind = "sr" + player.comboStep;
         player.attackMaxTimer = player.comboStep === 4 ? s36(0.42) : s36(0.27);
         player.attackTimer = player.attackMaxTimer;
-        player.x += player.facing * (player.comboStep === 3 ? 34 : 18);
+        // [v63.10.1] 순간 전진 스텝 — 1·2타 12px · 3타 14px · 막타(4타) 22px (새령도 같은 규칙)
+        vfxLunge(player.comboStep === 4 ? 22 : (player.comboStep === 3 ? 14 : 12));
         SFX.sample("sword_small", { vol: 0.6 });   // [v52] 새령 쌍소검
         if (player.comboStep === 4) {
           const { dmgMult } = calcPlayerStats();

@@ -317,7 +317,11 @@
       }
 
       if (e.speechTimer > 0 && e.speechText) {
-        drawSpeechBubble(e.x, barY - (e.isBoss ? 22 : 10), e.speechText, e.isBoss);
+        // [v63.10.1] 다수 적 동시 피격 — 한 프레임 2개까지만(보스 예외), 두 번째는 한 칸 위,
+        //   주인공 몸통과 걸치면 더 위로 올려 말풍선이 캐릭터를 덮지 않게 한다
+        const by = barY - (e.isBoss ? 22 : 10);
+        const slot = (typeof vfxBubbleSlot === "function") ? vfxBubbleSlot(e.x, by, e.isBoss) : { dy: 0 };
+        if (slot) drawSpeechBubble(e.x, by + slot.dy, e.speechText, e.isBoss);
       }
     }
 

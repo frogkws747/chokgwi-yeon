@@ -2,13 +2,42 @@
 
 > 이 문서는 피클·제미나이·챗GPT 등 **여러 AI와 사람이 같은 저장소를 함께 고칠 때 지키는 공용 규칙**이다.
 > 코드를 고치기 전에 이 문서를 끝까지 읽고, 고친 뒤에는 아래 「검수 체크리스트」를 그대로 밟는다.
-> 기준 판: **`[v63.10]`**(2026-12-15). v63.9.1 위에 **전투 타격감·검궤 연출 1차 개편**을 얹은 판이다 —
-> 대형 초승달 검궤 · 관통 참격선 · 비산 스파크 · 적 경련/피격 플래시 · 방향성 카메라 펀치 · 강타 암전 대비.
-> 게임 규칙·좌표·저장 형식·손맛 수치는 그대로이고, 새 파일 `js/vfx.js` 하나가 연출만 맡는다. 바뀐 것은 아래 「v63.10 변경 요약」 참고.
+> 기준 판: **`[v63.10.1]`**(2026-12-16). v63.10 의 **벡터 초승달 검궤·별표 스파크를 커스텀 수묵·불티
+> 투명 WebP 시트(`assets/vfx/` 3장)** 로 바꾸고, **전진 스텝(Lunge)** 과 **다수 피격 말풍선/데미지 숫자 완화**를 얹은 판이다.
+> 게임 규칙·좌표·저장 형식·손맛 수치는 그대로이고, 연출은 여전히 `js/vfx.js` 한 곳이 맡는다. 바뀐 것은 아래 「v63.10.1 변경 요약」 참고.
 
 ---
 
-## 0-0. v63.10 변경 요약 (2026-12-15)
+## 0-0. v63.10.1 변경 요약 (2026-12-16)
+
+**그림 판(2차).** v63.10 이 코드로 그리던 **두꺼운 네온 초승달 검궤**와 **뾰족한 다각형 별표(💥) 스파크**를 지우고,
+사용자가 만든 **수묵·불티 투명 WebP 시트 3장**(`assets/vfx/slash_kang.webp`·`slash_sae.webp`·`hit_impact.webp`)을
+프레임 단위로 재생한다. 평타·근접 베기에는 **바라보는 방향으로 짧게 파고드는 전진 스텝**이 붙고,
+여러 적이 한꺼번에 맞을 때 **피격 말풍선·데미지 숫자가 주인공을 덮지 않도록** 상한·오프셋을 걸었다.
+좌표·저장 형식·**v63.7~v63.10 의 손맛 수치는 그대로**다(적 경련·피격 플래시·방향성 카메라 펀치·막타 넉백·암전 대비 보존).
+
+| 항목 | v63.10 | v63.10.1 |
+|---|---|---|
+| 검궤 | Canvas 2D 벡터 초승달(`vfxArcBand` 10겹 + `lighter`) | **투명 WebP 시트** `vfxDrawSheetFrame()` — 3열×2행의 **앞 5프레임(0~4)만**, `source-over` |
+| 검궤 규격 | `VFX_MOVE` 의 `[등급, 벌어짐, 반지름, 두께, 기울기, 수명]` 로 벡터를 그림 | 같은 표에서 **지름(`r × 1.85`)·수명·기울기**만 쓰고 회전은 `× 0.34` + 타수 변주. 벡터 경로 함수(`vfxArcBand`)·`VFX_ARC_LAYERS`·칼끝 섬광 제거 |
+| 타수 변주 | 없음 | **`VFX_SHEET_VARY`** — 1타 0rad/1.00 · 2타 **−0.22rad/0.97** · 3타 +0.16rad/1.05 · **막타 −0.10rad/1.12**, 3등급(차지·무공)은 ×1.10 |
+| 위치 | `player.x + facing×26`, `player.y − 56` | `player.x + facing×26`, **`player.y − 104`**(몸통 한가운데) + 전방 `size × 0.17`, 좌 보기면 `ctx.scale(-1,1)` 반전 |
+| 프레임·페이드 | 벡터라 없음 | `vfxFrameOf(k)` — `frameCount 5`, **인덱스 0~4 고정**, **4번 프레임 후반부에서 `globalAlpha` 1→0** (6번 칸 워터마크 원천 차단) |
+| 적중 임팩트 | `assets/sprites/fx/impact.webp`(뾰족한 별표, `seq:[0,1]`) | **`hit_impact.webp` 시트** — `vfxImpact()` 가 피격 적 몸통 중심(`y−104`)에 약타 **146px** · 막타 **196px**, 랜덤 회전 ±0.23/±0.31rad · 지터 ±4.5px. 상한 10 |
+| 전진 스텝 | 즉시 좌표 이동(`+16`/`+30`, 경계 무시) | **`vfxLunge(px)`** — 약타 **12px** · 3타 **14px** · 막타 **22px** · 공중 약타 8px, 5px 씩 나눠 `fieldStepClamp()` 를 타므로 **물·절벽·담장·`FIELD_BLOCK_BOXES_JEONLA`·`cave2` 박스를 넘지 않는다** |
+| 돌진 클램프 | `dashVx` 이동에 보정 없음 | 박치기·다리걸기 돌진도 `fieldStepClamp()` 를 탄다 (`update.js` 대시 분기) |
+| 다수 피격 숫자 | 제한 없음 | `vfxPopupSlot()` — 0.16초 창에 **3개까지**, 2·3번째는 `dx ±13`·`dy −14/−28`, 같은 기술명은 **한 번만**. 초과분은 숫자·기술명만 생략(연출은 그대로) |
+| 다수 피격 말풍선 | 제한 없음 | `vfxBubbleSlot()` — 한 프레임 **2개까지**(보스 예외), 두 번째는 **30px 위**, 주인공 몸통과 걸치면 **추가 34px 위** |
+| 보존 | — | 적 경련(3/5px)·피격 플래시(0.042/0.058초)·방향성 카메라 펀치(1.7/4.0)·막타 넉백 ×1.35·암전 0.055초·충격파 링·흙먼지·참격선·비산 스파크·전진 베기 잔상 |
+| 금지 | — | `ctx.shadowBlur` · `ctx.filter` **0건**(주석 경고 1줄), 새 오프스크린 캔버스 0장, `import/export` 없음 |
+| 배지·쿼리 | `[v63.10]` · `?v=63.10` | `[v63.10.1]` · `?v=63.10.1` — **수정한 파일만**(`index.html`·`js/vfx.js`·`js/combat.js`·`js/player.js`·`js/draw.js`·`js/render-enemy.js`·`js/update.js`) + 시트 3장은 `assets/vfx/…?v=63.10.1` |
+
+검수 훅: `window.__v6310`(`version "v63.10.1"`) = `caps()` · `counts()` · `stat()` · `arcs()` · `lines()` · `punch()` · `dim()` · `flash()` · `spec(kind)` ·
+`preview(kind, char)` · `hold(v)` · `reset()` + **[v63.10.1] `sheets()` · `frameOf(k)` · `impactSheet()` · `lunge(px)` · `popup()` · `bubbles()`**.
+
+---
+
+## 0-1. v63.10 변경 요약 (2026-12-15)
 
 **타격감 판(1차).** 때리는 맛을 화면으로 만든 판이다. 평타·특수·무공이 **실제로 휘두르는 순간**에 맞춰
 캐릭터 체급의 1.5~2배 크기 **초승달 검궤**가 그려지고, 맞은 적은 **경련 + 흰 플래시**로 튕기며,
@@ -39,7 +68,7 @@
 
 ---
 
-## 0-1. v63.9.1 변경 요약 (2026-12-15)
+## 0-2. v63.9.1 변경 요약 (2026-12-15)
 
 **DEV 도구 판.** 모바일 가로(780×310·844×390)에서 캐릭터 18종·동작 칩이 가로로 잘려 **오른쪽 끝 항목을 고를 수 없던 문제**를
 `[◀] [<select>] [▶]` 구조로 바꿔 없앴다. 손대지 않은 것: v63.9 이동 감속·공격 타이밍·히트스톱, v63.8.1 모바일 비율(`--ui-s`)·`⛶ 전체화면`·`100dvh`,
@@ -60,7 +89,7 @@ v63.7 `cave2` 보스방, `js/main.js`(따라서 `window.__v639` 검수 훅도 �
 
 ---
 
-## 0-2. v63.9 변경 요약 (2026-12-15)
+## 0-3. v63.9 변경 요약 (2026-12-15)
 
 **손맛(조작감) 판.** 걸음을 뗄 때 미끄러지는 짧은 마찰, 공격의 선딜→휘두름 프레임 대비,
 적에게 실제로 맞는 순간의 50ms 히트스톱을 넣었다. 좌표·저장 형식·화면 배치·에셋은 손대지 않았고,
@@ -85,7 +114,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-3. v63.8.1 변경 요약 (2026-12-15)
+## 0-4. v63.8.1 변경 요약 (2026-12-15)
 
 **폰을 가로로 눌렀을 때 화면을 가리던 HUD·버튼을 게임 상자 비율에 맞춰 줄이고, 주소창을 걷어낼 `⛶ 전체화면` 버튼을 넣은 판.**
 게임 규칙·좌표·저장 형식은 손대지 않았다. `1024×576` 이상(데스크톱·태블릿 가로)은 **v63.8 과 같은 크기·위치**다.
@@ -105,7 +134,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-4. v63.8 변경 요약 (2026-12-15)
+## 0-5. v63.8 변경 요약 (2026-12-15)
 
 **그림이 서는 자리(발바닥)와 그림자, 그리고 배율을 만질 수 있는 손잡이**를 정리한 판.
 게임 규칙·좌표·저장 형식은 손대지 않았고, v63.7 화면(특히 산적 소굴 두목 하강)은 그대로 보존했다.
@@ -139,7 +168,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-5. v63.7 변경 요약 (2026-12-15)
+## 0-6. v63.7 변경 요약 (2026-12-15)
 
 전라도 산적 소굴(중간보스방, `cave2`)만 **1024×576 한 화면 고정 방**으로 다시 짓고, 두목 산적이 계단 위에서
 작게 대기하다가 암전·대화가 끝난 뒤 계단을 걸어 내려오며 원근으로 커지는 연출을 넣은 판.
@@ -161,7 +190,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-6. v63.6 변경 요약 (2026-12-15)
+## 0-7. v63.6 변경 요약 (2026-12-15)
 
 사용자 지적 3건(동굴에 하늘·달이 보임 / 막 넘어갈 때 배경이 팝 하고 등장 / 첫 로딩이 무김)을 한 판에 고친 판.
 게임 규칙·좌표·저장 형식은 손대지 않았다.
@@ -184,7 +213,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-7. 이전 판(v63.5) 변경 요약 (2026-12-15)
+## 0-8. 이전 판(v63.5) 변경 요약 (2026-12-15)
 
 첫 번째 안전 정리 — 그림을 미리 다 받아 두던 것을 '그 구역에 들어설 때'로 미루고, 파노라마가 이미 덮는
 지면·원경 채우기를 건너뛴 판. 게임 규칙·좌표·저장은 손대지 않았다.
@@ -230,6 +259,7 @@ chokgwi-yeon/
 ├─ css/style.css       화면 CSS 전체 (원본 <style> 블록을 그대로 옮김)
 ├─ js/                 역할별 클래식 스크립트 29개 (전역 공유)
 ├─ assets/             그림·소리 원본 파일 (base64 내장을 전부 꺼낸 것)
+│  └─ vfx/             **[v63.10.1]** 수묵·불티 VFX 시트 3장 (slash_kang·slash_sae·hit_impact.webp, 3열×2행·앞 5프레임)
 └─ SPEC.md             이 문서
 ```
 
@@ -257,9 +287,9 @@ chokgwi-yeon/
 | 11 | `js/enemies.js` | 요괴 정의(산적·귀신·구미호·도깨비)·스폰·드롭 | 285 | 26 |
 | 12 | `js/skills.js` | 무공 발동·스킬 연출·콤보 슬롯·커맨드 무공 이기어검 | 1212 | 62 |
 | 13 | `js/ui.js` | 무공창·마을 상점·조선 10도 지도·메뉴 패널 | 415 | 13 |
-| 14 | `js/player.js` | 커맨드 무공 판정·키/터치 입력·이동·교대·기본 콤보·차지 | 922 | 69 |
-| 15 | `js/combat.js` | 타격 판정·피격·적 원거리 공격·적 특수기 | 418 | 9 |
-| 16 | `js/update.js` | 게임 상태 갱신 1스텝(update) — 적 AI·충돌·이벤트 진행 | 957 | 2 |
+| 14 | `js/player.js` | 커맨드 무공 판정·키/터치 입력·이동·교대·기본 콤보·차지 (+[v63.10.1] 전진 스텝·숫자 상한) | 937 | 69 |
+| 15 | `js/combat.js` | 타격 판정·피격·적 원거리 공격·적 특수기 (v63.10.1: 근접 별표 시트 제거) | 413 | 9 |
+| 16 | `js/update.js` | 게임 상태 갱신 1스텝(update) — 적 AI·충돌·이벤트 진행 (v63.10.1: 돌진 경계 보정) | 961 | 2 |
 | 17 | `js/background.js` | 계절 팔레트·바닥 타일·원경(파노라마)·지면·마을/필드 파노라마 | 677 | 38 |
 | 18 | `js/props.js` | 배경 구조물·포탈·폐가·소품·연기(ash)·월드 배경 조립 | 829 | 10 |
 | 19 | `js/render-world.js` | 봉인 호랑이·토템·NPC/주민/드롭 그리기·캐릭터 실루엣 | 544 | 17 |
@@ -267,9 +297,9 @@ chokgwi-yeon/
 | 21 | `js/animation.js` | 모션 키·스킬 연출 정의(SKILL_MOTION/FX)·부드러운 애니 선택 | 214 | 12 |
 | 22 | `js/sprites.js` | 고화질(Lanczos) 프레임 굽기·캐릭터 시트 캐시·프레임 그리기 | 617 | 32 |
 | 23 | `js/render-player.js` | 원근(depth)·회피 잔상·플레이어 그리기 | 253 | 16 |
-| 24 | `js/render-enemy.js` | 적 스프라이트 그리기·적 탄막·검기/베기 이펙트·[v63.10] 적 경련/피격 플래시 | 473 | 18 |
-| 25 | `js/vfx.js` | **`[v63.10]`** 전투 연출 — 초승달 검궤·참격선·스파크·충격파 링·카메라 펀치·암전 대비·잔상 | 586 | 45 |
-| 26 | `js/draw.js` | 한 프레임 렌더 순서(draw) — 배경→구조물→캐릭터→HUD→암전 (+[v63.10] 펀치·연출 3줄) | 421 | 1 |
+| 24 | `js/render-enemy.js` | 적 스프라이트 그리기·적 탄막·검기/베기 이펙트·[v63.10] 적 경련/피격 플래시·[v63.10.1] 말풍선 상한 | 477 | 18 |
+| 25 | `js/vfx.js` | **`[v63.10.1]`** 전투 연출 — 수묵 시트 검궤/임팩트·참격선·스파크·충격파 링·카메라 펀치·암전 대비·전진 스텝·잔상 | 771 | 60 |
+| 26 | `js/draw.js` | 한 프레임 렌더 순서(draw) — 배경→구조물→캐릭터→HUD→암전 (+[v63.10] 펀치·연출 3줄, +[v63.10.1] 숫자 오프셋) | 423 | 1 |
 | 27 | `js/prologue.js` | 프롤로그 컷신(5장면)·타이틀 화면·이어하기·부팅(bootLoad) | 520 | 46 |
 | 28 | `js/editor.js` | DEV 맵 에디터 (상태·조이스틱 + 팔레트·배치·내보내기) — 아래 NOTE 참조 | 1462 | 100 |
 | 29 | `js/main.js` | 게임 루프·커스텀맵 로드·에디터 배선·⛶ 전체화면·첫 프레임 시작 | 726 | 3 |
@@ -390,14 +420,16 @@ chokgwi-yeon/
 
 전역 19개: `drawSpeechBubble`, `enemySpriteKey`, `enemyStandoff`, `enemyReach`, `enemySpriteScale`, `enemyAnimPick`, `drawEnemySprite`, `drawEnemyShots`, `charHeadTop`, `drawEnemy`, `fxSlashSheet`, `drawSlashCell`, `drawCrescentSlash`, `drawSwordWave`, `drawHairpin`, `RENDER_POOL`, `RENDER_ORDER`, `RK_PROP`, `drawWalkBoundsDebug`
 
-### `js/vfx.js` — **[v63.10]** 전투 연출(초승달 검궤·참격선·스파크·충격파 링·카메라 펀치·암전 대비·잔상)
+### `js/vfx.js` — **[v63.10.1]** 전투 연출(수묵 시트 검궤·임팩트·참격선·스파크·충격파 링·카메라 펀치·암전 대비·전진 스텝·잔상)
 
-전역 45개: `VFX_CAP_ARC` · `VFX_CAP_LINE` · `VFX_CAP_SPARK` · `VFX_CAP_RING` · `VFX_CAP_DUST` · `VFX_GHOST_MAX` ·
-`VFX_KNOCK_HEAVY` · `VFX_DIM_ALPHA` · `VFX_PAL` · `VFX_COL` · `vfxCol` · `VFX_ARC` · `VFX_LINE` · `VFX_SPARK` · `VFX_RING` · `VFX_DUST` ·
-`VFX_PUNCH` · `VFX_DIM` · `VFX_STAT` · `VFX_HOLD` · `VFX_MOVE` · `VFX_ARC_LAYERS` · `VFX_DASH_KINDS` ·
-`vfxArcSpec` · `vfxDepthScale` · `spawnSlashArc` · `vfxMarkSwing` · `vfxTrailGhosts` · `vfxHit` · `vfxLine` · `vfxSparks` ·
+전역 60개: `VFX_CAP_ARC` · `VFX_CAP_LINE` · `VFX_CAP_SPARK` · `VFX_CAP_RING` · `VFX_CAP_DUST` · **`VFX_CAP_IMPACT`** · `VFX_GHOST_MAX` ·
+`VFX_KNOCK_HEAVY` · `VFX_DIM_ALPHA` · `VFX_PAL` · `VFX_COL` · `vfxCol` · `VFX_ARC` · `VFX_LINE` · `VFX_SPARK` · `VFX_RING` · `VFX_DUST` · **`VFX_IMPACT`** ·
+`VFX_PUNCH` · `VFX_DIM` · `VFX_STAT` · `VFX_HOLD` · `VFX_MOVE` · `VFX_DASH_KINDS` · **`VFX_SHEET` · `VFX_SHEET_VER` · `VFX_SHEET_VARY` · `VFX_LUNGE_MAX` · `VFX_POPUP` · `VFX_BUBBLE`** ·
+`vfxArcSpec` · `vfxDepthScale` · `spawnSlashArc` · `vfxMarkSwing` · `vfxTrailGhosts` · `vfxHit` · **`vfxImpact`** · `vfxLine` · `vfxSparks` ·
 `vfxRing` · `vfxDust` · `vfxDim` · `vfxPunch` · `vfxPunchX` · `vfxPunchY` · `vfxSwingKind` · `vfxSwingDone` · `vfxSwingQ` ·
-`vfxSwingTick` · `vfxTick` · `drawImpactDim` · `drawSlashArcs` · `vfxArcBand` · `vfxDrawArc` · `drawImpactFx`
+`vfxSwingTick` · `vfxTick` · `drawImpactDim` · `drawSlashArcs` · `vfxDrawArc` · `drawImpactFx` ·
+**`vfxSheetLoad` · `vfxSheetReady` · `vfxDrawSheetFrame` · `vfxFrameOf` · `vfxSheetSpec` · `vfxLunge` · `vfxPopupSlot` · `vfxBubbleSlot`**
+(없어진 전역: `VFX_ARC_LAYERS` · `vfxArcBand` — v63.10 벡터 초승달 전용)
 
 ### `js/draw.js` — 한 프레임 렌더 순서(draw) — 배경→구조물→캐릭터→HUD
 
@@ -464,9 +496,12 @@ chokgwi-yeon/
 
 ---
 
-- **[v63.10] 전투 연출을 만질 때 지킬 세 줄** (연출은 전부 `js/vfx.js` 안에 있다)
+- **[v63.10.1] 전투 연출을 만질 때 지킬 네 줄** (연출은 전부 `js/vfx.js` 안에 있다)
   - 검궤는 **`spawnSlashArc(kind)` 하나로만** 낸다. 그리는 쪽(`vfxDrawArc`)은 `VFX_MOVE` 표의
-    `[등급, 벌어짐, 반지름, 두께, 기울기, 수명]` 만 읽으므로, 세기 조절은 표 값만 만진다(코드 분기 추가 금지).
+    `[등급, 벌어짐, 반지름, 두께, 기울기, 수명]` 에서 **지름·수명·기울기만** 읽으므로, 세기 조절은 표 값만 만진다(코드 분기 추가 금지).
+  - **시트는 `assets/vfx/` 3장(3열×2행)의 앞 5프레임만** 쓴다. `vfxFrameOf(k)` 이 인덱스를 0~4 로 고정하고
+    4번 프레임 후반부에 알파를 0 으로 빼므로 **6번 칸(워터마크)을 그릴 경로가 없다** — 이 계산을 우회하는
+    분기(직접 `drawImage` 등)를 새로 만들지 않는다. 시트 교체는 **같은 파일 이름·같은 3×2 배치**로만 한다.
   - 매 프레임 새 배열·오프스크린 캔버스를 만들지 않는다. 피격 플래시는 **같은 구운 프레임을 `lighter` 로 한 번 더** 찍고,
     배열은 위 상한(`VFX_CAP_*`) 안에서 **제자리 압축**한다. `ctx.shadowBlur` · `ctx.filter` 는 쓰지 않는다.
   - 카메라 펀치는 **`vfxPunch(dir, amp)`** 로만 건다. 값은 더하지 않고 `Math.max`(센 쪽)만 남기며, 그리기는 `draw()` 의
@@ -551,6 +586,7 @@ chokgwi-yeon/
 | `assets/sprites/buildings/` | 8 | blacksmith.webp, clinic.webp, house_derelict.webp, house_thatch.webp, office.webp, shrine.webp, tavern.webp, yangban.webp |
 | `assets/sprites/fx/` | 5 | darkQi.webp, impact.webp, sacredSeal.webp, slashArc.webp, spiralBurst.webp |
 | `assets/sprites/hanok/` | 6 | hanok_annex.webp, hanok_gate.webp, hanok_l.webp, hanok_main.webp, hanok_thatch.webp, hanok_wallgate.webp |
+| `assets/vfx/` | 3 | **slash_kang.webp, slash_sae.webp, hit_impact.webp** — 960×640 투명 WebP, 3열×2행(칸 320×320), 앞 5프레임만 사용 |
 | `assets/ui/` | 7 | gear_atlas.webp, hud_frame_kc.webp, hud_frame_sr.webp, ink.webp, prologue_bg.jpg, sk_atlas.webp, title_anim.webp |
 
 ---
@@ -651,7 +687,29 @@ python3 -m http.server 8811 --bind 127.0.0.1 --directory .   # 저장소 루트�
       ring ≤ 10 · dust ≤ 24 · ghost ≤ 10`, `stat().peak*` 도 같은 값 이하. 이때 평균 프레임 **16.7ms(60fps)** 유지
 - [ ] **[v63.10] 잔상** — 돌진·전진 베기·강스킬에서 `player.afterimages` 가 10장을 넘지 않고 0.2초 안에 사라진다
 - [ ] **[v63.10] shadowBlur·filter 0건** — `grep -rn "shadowBlur\|ctx.filter" js/vfx.js` 결과가 **주석 1줄뿐**
-- [ ] **[v63.10] 새 파일 로드** — `index.html` 이 `js/render-enemy.js` 다음, `js/draw.js` 앞에서 `js/vfx.js?v=63.10` 을 부르고
-      `window.__v6310.version` 이 `"v63.10"`
+- [ ] **[v63.10] 새 파일 로드** — `index.html` 이 `js/render-enemy.js` 다음, `js/draw.js` 앞에서 `js/vfx.js?v=63.10.1` 을 부르고
+      `window.__v6310.version` 이 `"v63.10.1"`
+- [ ] **[v63.10.1] 시트 3장이 실제로 뜬다** — `window.__v6310.sheets()` 의 `slash_kang`·`slash_sae`·`hit_impact` 가 모두
+      `ready:true, error:false, w:960, h:640, cols:3, rows:2, frames:5`. 네트워크에 `assets/vfx/*.webp?v=63.10.1` 3건이 200 으로 뜨고 **404 가 없다**
+- [ ] **[v63.10.1] 앞 5프레임만 · 4번 프레임에서 페이드아웃** — `frameOf(0.1/0.3/0.5/0.7/0.9)` 가 `fi 0/1/2/3/4`,
+      `frameOf(0.95)` 의 `alpha` 가 **0.5**, `frameOf(1)` 이 **0**. 오래 때려도 `stat().frameMax`·`impactFrameMax` 가 **4**,
+      `stat().alphaMin` 이 **0** (6번 칸을 그리는 경로가 없다)
+- [ ] **[v63.10.1] 타수 변주** — `arcs()` 의 `rot`·`size` 가 1타(kc1 0.00/1.00) → 2타(kc2 −0.22/0.97) → 막타(kc4 −0.10/1.12)로
+      갈라지고, 3등급(무공)은 `size` 가 340 안팎(1타 200 안팎의 1.7배)
+- [ ] **[v63.10.1] 방향 반전** — 왼쪽 보기 공격에서 검궤 그림이 좌우 뒤집혀 캐릭터 앞쪽에 붙는다(월드 좌표 기준 `arcs()[i].facing = -1`)
+- [ ] **[v63.10.1] 수묵 임팩트** — 근접 적중마다 `counts().impact` 가 늘고 `impactSheet()` 의 좌표가 **피격 적 몸통**(`y − 104`),
+      크기 약타 146 / 막타 196 안팎. 옛 뾰족한 별표(`assets/sprites/fx/impact.webp`)가 근접 적중에서 **더 이상 찍히지 않는다**
+- [ ] **[v63.10.1] 전진 스텝** — 평타마다 `stat().lunge` 가 늘고 `lastLunge` 가 **1·2타 12 · 3타 14 · 막타 22**(공중 8).
+      벽·물가에서는 `lunge(24)` 가 **24px 를 채우지 못하고** `inBlockBox()` 가 **false** 로 남는다
+- [ ] **[v63.10.1] 돌진도 경계를 지킨다** — 물·담장 바로 앞에서 박치기(`pressHeavyOrSpecial('headbutt')`)를 해도
+      끝나고 `inBlockBox(player.x, player.y, jeonlaBlockBoxes())` 가 **false**, `cave2` 좌우 바위 벽(`CAVE2_WALK_X1/X2`) 밖으로 나가지 않는다
+- [ ] **[v63.10.1] 다수 피격 숫자 완화** — 적 8명을 한 번에 강타해도 `popup()` 의 `n`·`peak` 가 **3 이하**,
+      `skipped` 가 3 이상이고 같은 기술명은 `textSkipped` 로 걸러진다. 화면에 `-숫자`/기술명이 3줄을 넘지 않는다
+- [ ] **[v63.10.1] 다수 피격 말풍선 완화** — `bubbles().peak` 가 **2 이하**(보스 제외), 두 번째 말풍선은 30px 위,
+      주인공 몸통과 걸치면 34px 더 올라간다(`lifted`)
+- [ ] **[v63.10.1] v63.10 손맛 보존** — 약타 플래시 **0.042** · 막타 **0.058**, 경련 `amp` 3/5, 카메라 펀치 `punch(1,1.7)`→**약 2px** ·
+      `punch(1,4.0)`→**약 4.6px**, 막타 암전 `dim().alpha` **0.30** · `t 0.055`, 막타 넉백 ×1.35, 링·흙먼지·참격선·잔상 그대로
+- [ ] **[v63.10.1] 상한·프레임** — 적 8명 동시 강타에도 `impact ≤ 10` 포함 모든 `counts()` 가 상한 이하,
+      평균 프레임 **60fps**(실측 60.9 / 59.8)
 - [ ] GitHub Pages(`https://frogkws747.github.io/chokgwi-yeon/`)에서 같은 항목 재확인
 

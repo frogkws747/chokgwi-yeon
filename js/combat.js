@@ -194,18 +194,9 @@
             crit
           });
           const isFinisher = kd || player.attackKind === "kc4" || player.attackKind === "sr4" || player.attackKind === "kc_headbutt_kick";
-          spawnSpriteFx("impact", {
-            at: "front",
-            x: e.x,
-            // 시트는 발밑 기준으로 그려지므로, 몸통 한가운데(가슴 높이)에 터지도록 위로 올린다
-            y: e.y - (isFinisher ? 14 : 24),
-            z: 0,
-            scale: isFinisher ? 1.05 : 0.7,
-            life: isFinisher ? 0.26 : 0.2,
-            facing: player.facing,
-            shadow: false,
-            seq: [0, 1]
-          });
+          // [v63.10.1] 뾰족한 다각형 별표(assets/sprites/fx/impact.webp)는 여기서 더 이상 찍지 않는다.
+          //   근접 적중 임팩트는 damageEnemy → vfxHit → vfxImpact 가 수묵 시트(hit_impact)로 낸다
+          //   (막타·강타는 vfxHit 이 heavy 로 받아 더 크게 한 장). 별표·수묵이 겹쳐 두 번 터지던 것을 정리한 것.
           if (kd || player.attackKind === "kc4" || player.attackKind === "kc_headbutt_kick") strongHit = true;
         }
       });

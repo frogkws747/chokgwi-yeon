@@ -81,7 +81,10 @@
       }
       if (player.dashTime > 0) {
         player.dashTime = Math.max(0, player.dashTime - dt);
+        const preDashX = player.x, preDashY = player.y;
         player.x += player.dashVx * dt;
+        // [v63.10.1] 박치기·다리걸기 돌진도 걷기와 같은 보정을 탄다 — 물·계곡·절벽·진입 불가 박스를 넘지 않는다
+        fieldStepClamp(preDashX, preDashY);
         player.dashVx *= Math.pow(0.05, dt);
       }
       // [v63.1] 🌀 회피 — 앞으로 미끄러지며 잔상을 남긴다 (걷기와 같은 필드 경계 규칙)

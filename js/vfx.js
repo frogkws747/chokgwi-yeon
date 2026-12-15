@@ -1,25 +1,34 @@
 /* =========================================================================
  * 착귀갑사-연  js/vfx.js
- * [v63.10] 전투 타격감·검궤 연출 — 대형 초승달 검궤 · 관통 참격선 · 스파크 ·
- *          적 경련/피격 플래시 · 방향성 카메라 펀치 · 강타 암전 대비 · 전진 베기 잔상
+ * [v63.10.1] 전투 타격감·검궤 연출 — 커스텀 수묵·불티 투명 WebP 시트 검궤 · 수묵 임팩트 ·
+ *            관통 참격선 · 스파크 · 적 경련/피격 플래시 · 방향성 카메라 펀치 · 강타 암전 대비 ·
+ *            전진 스텝(Lunge) · 다수 피격 말풍선/데미지 숫자 완화 · 전진 베기 잔상
  *
  * 무빌드 클래식 스크립트 — import/export 금지. index.html 이 이 순서대로 불러오며
  * 모든 전역 변수·함수는 다른 js 파일과 그대로 공유된다. 자세한 규칙은 SPEC.md.
  *
+ * [v63.10.1] 검궤·임팩트는 **그림(투명 WebP 시트)** 이다 — assets/vfx/ 3종.
+ *   · 3열×2행 시트의 **앞 5프레임(0~4)** 만 쓴다. 6번 칸(우하단)은 워터마크 자리라 아예 읽지 않는다.
+ *   · 5번째 프레임(인덱스 4) 후반부에서 alpha 를 1 → 0 으로 부드럽게 빼서 다음 칸으로 넘어가지 않는다.
+ *   · 미로드·로드 실패면 그냥 아무것도 안 그린다(에러 없이 안전 스킵).
+ *
  * 지킬 것 (모바일 60fps)
- *   · 순수 Canvas 2D 벡터 경로만 쓴다 — ctx.shadowBlur · ctx.filter 사용 금지.
+ *   · 그림은 source-over 로만 찍는다 — ctx.shadowBlur · ctx.filter 사용 금지.
  *   · 이펙트는 전부 **위쪽 상한**을 두고, 배열은 매 프레임 새로 만들지 않고 제자리에서 압축한다.
  *   · 매 프레임 새 오프스크린 캔버스를 만들지 않는다(피격 플래시는 같은 구운 프레임을
- *     'lighter' 로 한 번 더 찍는 경량 합성).
+ *     'lighter' 로 한 번 더 찍는 경량 합성). 프레임 재단도 drawImage 의 원본 사각형으로만 한다.
  *   · 이 파일은 **추가 전용**이다 — 기존 전투·렌더 함수는 부르기만 하고 바꾸지 않는다.
  * ========================================================================= */
 
-/* --- 이 파일이 선언하는 전역 (v63.10 신규) ---
+/* --- 이 파일이 선언하는 전역 (v63.10 신규 · v63.10.1 추가는 ★) ---
    VFX_CAP_ARC, VFX_CAP_LINE, VFX_CAP_SPARK, VFX_CAP_RING, VFX_CAP_DUST, VFX_GHOST_MAX
    VFX_KNOCK_HEAVY, VFX_DIM_ALPHA, VFX_PAL, VFX_COL, vfxCol, VFX_ARC, VFX_LINE, VFX_SPARK, VFX_RING, VFX_DUST
    VFX_PUNCH, VFX_DIM, VFX_STAT, VFX_HOLD, VFX_MOVE, VFX_DASH_KINDS, vfxDepthScale, vfxArcSpec
    spawnSlashArc, vfxMarkSwing, vfxTrailGhosts, vfxHit, vfxLine, vfxSparks, vfxRing, vfxDust, vfxDim, vfxPunch
    vfxSwingTick, vfxTick, drawSlashArcs, drawImpactFx, drawImpactDim, vfxPunchX, vfxPunchY, vfxDrawArc
+   ★ VFX_SHEET, VFX_SHEET_VER, vfxSheetLoad, vfxSheetReady, vfxDrawSheetFrame, vfxFrameOf, vfxSheetSpec
+   ★ VFX_CAP_IMPACT, VFX_IMPACT, vfxImpact, ★ VFX_LUNGE_MAX, vfxLunge
+   ★ VFX_POPUP, vfxPopupSlot, ★ VFX_BUBBLE, vfxBubbleSlot
    ------------------------------------ */
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -30,6 +39,7 @@
     const VFX_CAP_SPARK = 60;      // 비산 스파크 파편 상한
     const VFX_CAP_RING = 10;       // 발밑 충격파 링 상한
     const VFX_CAP_DUST = 24;       // 흙먼지 상한
+    const VFX_CAP_IMPACT = 10;     // [v63.10.1] 수묵 임팩트 시트 상한
     const VFX_GHOST_MAX = 10;      // 잔상 상한 (player.afterimages 와 공유)
     const VFX_KNOCK_HEAVY = 1.35;  // 막타·강스킬 넉백 배율 (v63.9 값 × 이 배율)
     const VFX_DIM_ALPHA = 0.30;    // 강타 암전 대비 오버레이 최대 알파 (0.25~0.35)
@@ -55,6 +65,162 @@
     }
 
 /* ═══════════════════════════════════════════════════════════════════════
+ * 0-b. [v63.10.1] 수묵·불티 VFX 시트 3종 (assets/vfx/)
+ *   투명 WebP · source-over · 3열×2행 · **앞 5프레임(0~4)만** · 6번 칸은 워터마크 자리라 읽지 않는다.
+ *   로드 시점에 실행되는 코드는 `new Image()` + src 지정뿐이다(다른 파일의 함수를 부르지 않는다).
+ * ═══════════════════════════════════════════════════════════════════════ */
+    const VFX_SHEET_VER = "63.10.1";
+    const VFX_SHEET = {
+      slash_kang: { src: "assets/vfx/slash_kang.webp?v=" + VFX_SHEET_VER, cols: 3, rows: 2, frames: 5,
+        img: null, ready: false, error: false, asked: false },
+      slash_sae:  { src: "assets/vfx/slash_sae.webp?v=" + VFX_SHEET_VER, cols: 3, rows: 2, frames: 5,
+        img: null, ready: false, error: false, asked: false },
+      hit_impact: { src: "assets/vfx/hit_impact.webp?v=" + VFX_SHEET_VER, cols: 3, rows: 2, frames: 5,
+        img: null, ready: false, error: false, asked: false }
+    };
+    function vfxSheetLoad() {
+      for (const key in VFX_SHEET) {
+        const sh = VFX_SHEET[key];
+        if (sh.asked) continue;
+        sh.asked = true;
+        const img = new Image();
+        img.onload = () => { sh.ready = !!(img.naturalWidth > 0) && !!(img.naturalHeight > 0); sh.error = !sh.ready; };
+        img.onerror = () => { sh.ready = false; sh.error = true; };
+        img.src = sh.src;
+        sh.img = img;
+      }
+    }
+    try { if (typeof Image !== "undefined") vfxSheetLoad(); } catch (_) {}
+
+    // 지금 쓸 수 있는 시트 수 (검수용)
+    function vfxSheetReady(key) {
+      if (key) { const sh = VFX_SHEET[key]; return !!(sh && sh.ready && sh.img); }
+      let n = 0;
+      for (const k in VFX_SHEET) if (VFX_SHEET[k].ready && VFX_SHEET[k].img) n += 1;
+      return n;
+    }
+
+    // 진행도 k(0 시작~1 끝) → 시트 프레임 번호와 알파.
+    //   ★ 인덱스는 0~4 를 절대 벗어나지 않고, 4번 프레임 후반부에서 1 → 0 으로 빠진다.
+    function vfxFrameOf(k) {
+      const n = 5;
+      const t = Math.max(0, Math.min(0.99999, Number(k) || 0)) * n;
+      const fi = Math.min(n - 1, Math.floor(t));
+      const local = t - fi;                       // 그 프레임 안에서의 진행도
+      let alpha = 1;
+      if (fi === n - 1) alpha = local < 0.5 ? 1 : Math.max(0, 1 - (local - 0.5) / 0.5);
+      return { fi: fi, alpha: alpha, local: local };
+    }
+
+    // 시트 한 칸을 그린다 — 미로드·실패면 false 만 돌려주고 아무것도 안 그린다(안전 스킵)
+    function vfxDrawSheetFrame(key, fi, cx, cy, size, opt) {
+      const sh = VFX_SHEET[key];
+      if (!sh || !sh.ready || !sh.img) return false;
+      const iw = sh.img.naturalWidth || 0, ih = sh.img.naturalHeight || 0;
+      if (!(iw > 0) || !(ih > 0)) return false;
+      const n = sh.frames || 5;
+      const idx = Math.max(0, Math.min(n - 1, fi | 0));
+      const cw = iw / sh.cols, chh = ih / sh.rows;
+      const col = idx % sh.cols, row = Math.floor(idx / sh.cols);
+      const a = (opt && opt.alpha != null) ? Math.max(0, Math.min(1, opt.alpha)) : 1;
+      if (a <= 0.004) return true;
+      const w = size, h = size * (chh / cw);
+      ctx.save();
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = a;
+      ctx.translate(Math.round(cx), Math.round(cy));
+      if ((opt && opt.facing) < 0) ctx.scale(-1, 1);
+      const rot = (opt && opt.rot) || 0;
+      if (rot) ctx.rotate(rot);
+      ctx.drawImage(sh.img, col * cw, row * chh, cw, chh, -w / 2, -h / 2, w, h);
+      ctx.restore();
+      return true;
+    }
+
+    // 콤보 타수별 미세 변주 — 1타 기본 / 2타 약반전·기울기 / 3타 살짝 비틀기 / 막타·강스킬 소폭 확대
+    //   [회전 덧(rad), 배율]
+    const VFX_SHEET_VARY = {
+      kc1: [0.00, 1.00], kc2: [-0.22, 0.97], kc3: [0.16, 1.05], kc4: [-0.10, 1.12],
+      sr1: [0.00, 1.00], sr2: [-0.22, 0.97], sr3: [0.16, 1.05], sr4: [-0.10, 1.12]
+    };
+    function vfxSheetSpec(kind, tier) {
+      const v = VFX_SHEET_VARY[kind] || [0, 1];
+      let sc = v[1];
+      if (tier >= 3) sc *= 1.10;          // 차지·무공은 한 체급 더 크게
+      else if (tier >= 2 && !VFX_SHEET_VARY[kind]) sc *= 1.04;
+      return { rot: v[0], sc: sc };
+    }
+
+    // 다수 피격 완화 — 짧은 창 안의 데미지 숫자 상한 + 계단식 Y 오프셋 + 같은 기술명 중복 억제
+    const VFX_POPUP = { max: 3, win: 0.16, at: [], textAt: {}, skipped: 0, peak: 0, textSkipped: 0 };
+    function vfxPopupSlot(text, isDamage) {
+      const now = (typeof state !== "undefined" && state && state.animTime) ? state.animTime : 0;
+      while (VFX_POPUP.at.length && now - VFX_POPUP.at[0] > VFX_POPUP.win) VFX_POPUP.at.shift();
+      // 같은 기술명(‘선비검!’ 등)은 한 번 휘두름에 한 번 — 다수 적이 맞아도 글자가 쌓이지 않는다
+      let label = text || "";
+      if (label) {
+        const last = VFX_POPUP.textAt[label];
+        if (last != null && now - last < VFX_POPUP.win) { label = ""; VFX_POPUP.textSkipped += 1; }
+        else VFX_POPUP.textAt[label] = now;
+      }
+      // 상한은 **데미지 숫자에만** 건다(교대·포효 같은 연출 글자는 세지 않는다)
+      let i = 0;
+      if (isDamage) {
+        if (VFX_POPUP.at.length >= VFX_POPUP.max) { VFX_POPUP.skipped += 1; return null; }
+        VFX_POPUP.at.push(now);
+        i = VFX_POPUP.at.length - 1;
+        if (VFX_POPUP.at.length > VFX_POPUP.peak) VFX_POPUP.peak = VFX_POPUP.at.length;
+      }
+      return { dx: i === 0 ? 0 : (i % 2 ? 13 : -13), dy: -i * 14, text: label };
+    }
+
+    // 다수 피격 말풍선 완화 — 한 프레임에 2개까지만, 두 번째는 한 칸 위, 주인공 몸통과 걸치면 더 위로
+    const VFX_BUBBLE = { max: 2, frame: -1, n: 0, peak: 0, skipped: 0, lifted: 0 };
+    function vfxBubbleSlot(x, y, isBoss) {
+      const t = (typeof state !== "undefined" && state && state.animTime) ? state.animTime : 0;
+      if (t !== VFX_BUBBLE.frame) { VFX_BUBBLE.frame = t; VFX_BUBBLE.n = 0; }
+      if (!isBoss && VFX_BUBBLE.n >= VFX_BUBBLE.max) { VFX_BUBBLE.skipped += 1; return null; }
+      VFX_BUBBLE.n += 1;
+      if (VFX_BUBBLE.n > VFX_BUBBLE.peak) VFX_BUBBLE.peak = VFX_BUBBLE.n;
+      let dy = VFX_BUBBLE.n > 1 ? -30 : 0;                 // 두 번째 말풍선은 겹치지 않게 한 칸 위
+      if (typeof player !== "undefined" && player && Math.abs(x - player.x) < 78) {
+        const headY = player.y - (player.z || 0) - 196;      // 화면 키 ≈ 208px
+        if ((y + dy) > headY + 26 && (y + dy) - 60 > 0) { dy -= 34; VFX_BUBBLE.lifted += 1; }
+      }
+      return { dy: dy };
+    }
+
+    // 순간 전진 스텝(Lunge) — 바라보는 방향으로 짧게 파고든다.
+    //   걸음과 같은 보정(fieldStepClamp)을 5px 씩 나누어 타므로 물·절벽·담장·FIELD_BLOCK_BOXES_JEONLA·cave2 박스를 넘지 않는다.
+    const VFX_LUNGE_MAX = 24;
+    function vfxLunge(px) {
+      if (typeof player === "undefined" || !player) return 0;
+      const dist = Math.max(0, Math.min(VFX_LUNGE_MAX, Number(px) || 0));
+      if (!(dist > 0)) return 0;
+      const facing = player.facing || 1;
+      const steps = Math.max(1, Math.ceil(dist / 5));
+      const stepD = dist / steps;
+      let moved = 0;
+      for (let i = 0; i < steps; i++) {
+        const preX = player.x, preY = player.y;
+        player.x = Math.max(70, Math.min(zoneW() - 70, player.x + facing * stepD));
+        if (typeof fieldStepClamp === "function") fieldStepClamp(preX, preY);
+        const d = Math.abs(player.x - preX);
+        moved += d;
+        if (d < stepD * 0.35) break;                       // 막혔다 — 더 밀지 않는다
+      }
+      if (moved > 0.5) {
+        VFX_STAT.lunge += 1;
+        VFX_STAT.lastLunge = Math.round(moved);
+        if (Math.round(moved) > (VFX_STAT.lungeMax || 0)) VFX_STAT.lungeMax = Math.round(moved);
+      } else {
+        VFX_STAT.lungeBlocked = (VFX_STAT.lungeBlocked || 0) + 1;
+        VFX_STAT.lastLunge = 0;
+      }
+      return moved;
+    }
+
+/* ═══════════════════════════════════════════════════════════════════════
  * 1. 살아 있는 이펙트 배열 (전부 여기서만 만지고, 위 상한을 넘지 않는다)
  * ═══════════════════════════════════════════════════════════════════════ */
     const VFX_ARC = [];    // 초승달 검궤
@@ -62,12 +228,15 @@
     const VFX_SPARK = [];  // 스파크 파편
     const VFX_RING = [];   // 발밑 충격파 링
     const VFX_DUST = [];   // 흙먼지
+    const VFX_IMPACT = []; // [v63.10.1] 수묵 임팩트 시트(hit_impact) 인스턴스
     // 카메라 펀치 — 감쇠 스프링(방향성). draw() 가 world 변환에 이 값을 더한다
     const VFX_PUNCH = { x: 0, y: 0, vx: 0, vy: 0, k: 640, c: 27 };
     // 강타 암전 대비 오버레이
     const VFX_DIM = { t: 0, dur: 0, alpha: VFX_DIM_ALPHA };
     // 검수용 계수 — 상한 검증(다수 적 동시 타격)에 쓴다
-    const VFX_STAT = { arc: 0, line: 0, spark: 0, peakArc: 0, peakSpark: 0, peakLine: 0, hits: 0 };
+    const VFX_STAT = { arc: 0, line: 0, spark: 0, peakArc: 0, peakSpark: 0, peakLine: 0, hits: 0,
+      impact: 0, peakImpact: 0, lunge: 0, lungeMax: 0, lastLunge: 0, lungeBlocked: 0,
+      drawn: 0, frameMax: 0, impactFrameMax: 0, alphaMin: 1 };
     let VFX_HOLD = null;   // DEV 검수용 — 숫자면 그 진행도에서 이펙트를 얼려 둔다(null = 정상)
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -129,9 +298,14 @@
         sweep: spec[1], r: spec[2] * ds, thick: spec[3] * ds,
         tilt: spec[4], life: spec[5], dur: spec[5],
         x: Math.round(player.x + (player.facing || 1) * 26),
-        y: player.y - (player.z || 0) - Math.round(56 * ds),
+        y: player.y - (player.z || 0) - Math.round(104 * ds),   // [v63.10.1] 칼날이 지나는 몸통 한가운데
         facing: player.facing || 1
       };
+      // [v63.10.1] 시트 검궤 — 셀 크기·회전·전방 밀착 오프셋 (칼날 궤적 쪽으로, 본체는 가리지 않게)
+      const vs = vfxSheetSpec(k, spec[0]);
+      a.size = Math.round(spec[2] * ds * 1.85 * vs.sc);
+      a.rot = spec[4] * 0.34 + vs.rot;
+      a.dx = Math.round(a.size * 0.17);
       if (VFX_ARC.length >= VFX_CAP_ARC) VFX_ARC.shift();
       VFX_ARC.push(a);
       VFX_STAT.arc += 1;
@@ -176,6 +350,9 @@
       // 4) 관통 참격선 (80~110ms) + 비산 스파크 6~10개
       vfxLine(e.x + dir * 6, e.y - (e.z || 0) - Math.round(56 * ds), dir, heavy);
       vfxSparks(e.x + dir * 10, e.y - (e.z || 0) - Math.round(52 * ds), dir, heavy ? 9 : 6, pal);
+      // 4-2) [v63.10.1] 수묵 임팩트 시트 — 피격 적 몸통 중심에 절제된 크기로(주인공 시야 확보)
+      vfxImpact(e.x + dir * 4, e.y - (e.z || 0) - Math.round(104 * ds),
+        (heavy ? 196 : 146) * ds, heavy ? 0.30 : 0.23, heavy);
       // 5) 막타·강스킬 — 발밑 타원형 충격파 링 + 흙먼지 + 아주 짧은 암전 대비
       if (heavy) {
         vfxRing(e.x, e.y, 96, pal);
@@ -183,6 +360,20 @@
         vfxDim(0.055);
       }
       VFX_STAT.hits += 1;
+    }
+
+    // [v63.10.1] 수묵 임팩트 시트 한 장 — 피격 적 몸통 중심, 작은 랜덤 회전·지터
+    function vfxImpact(x, y, size, life, heavy) {
+      const dur = Math.max(0.12, Math.min(0.40, Number(life) || 0.23));
+      if (VFX_IMPACT.length >= VFX_CAP_IMPACT) VFX_IMPACT.shift();
+      VFX_IMPACT.push({
+        x: x + (Math.random() - 0.5) * 9, y: y + (Math.random() - 0.5) * 9,
+        size: Math.round(Math.max(48, Number(size) || 124) * (0.94 + Math.random() * 0.12)),
+        rot: (Math.random() - 0.5) * (heavy ? 0.62 : 0.46),
+        life: dur, dur: dur, heavy: !!heavy
+      });
+      VFX_STAT.impact += 1;
+      if (VFX_IMPACT.length > VFX_STAT.peakImpact) VFX_STAT.peakImpact = VFX_IMPACT.length;
     }
 
     // 관통 참격선 — 적을 대각선으로 가르는 흰빛 직선
@@ -373,6 +564,14 @@
         }
       }
       VFX_DUST.length = n;
+      // 수묵 임팩트 시트
+      n = 0;
+      for (let i = 0; i < VFX_IMPACT.length; i++) {
+        const im = VFX_IMPACT[i];
+        im.life -= dt;
+        if (im.life > 0) VFX_IMPACT[n++] = im;
+      }
+      VFX_IMPACT.length = n;
     }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -394,13 +593,13 @@
       ctx.restore();
     }
 
-    // 대형 초승달 검궤 — Canvas 2D 벡터 경로 + lighter
+    // 시트 검궤 — 수묵·불티 투명 WebP 를 프레임 단위로 찍는다 (v63.10 벡터 초승달 제거)
     function drawSlashArcs() {
       if (!VFX_ARC.length) return;
+      if (!vfxSheetReady("slash_kang")) return;          // 시트 미로드·실패 — 안전 스킵
       const camL = state.cameraX - 420, camR = state.cameraX + canvas.width + 420;
       ctx.save();
-      ctx.globalCompositeOperation = "lighter";
-      ctx.lineCap = "round";
+      ctx.globalCompositeOperation = "source-over";      // [v63.10.1] 그림 시트는 보통 합성
       for (let i = 0; i < VFX_ARC.length; i++) {
         const a = VFX_ARC[i];
         if (a.x < camL || a.x > camR) continue;
@@ -409,73 +608,33 @@
       ctx.restore();
     }
 
-    // 초승달 띠 하나 — 반지름 rr, 폭 ww, 각도 a0(꼬리)→a1(칼끝).
-    //   꼬리는 가늘게, 칼끝은 뾰족하게 — 실제 칼이 지나간 자국 모양.
-    function vfxArcBand(rr, ww, a0, a1, n) {
-      const taper = (t) => Math.pow(Math.sin(Math.PI * Math.pow(t, 0.72)), 0.40);   // 꼬리·칼끝 모두 뾰족, 가운데가 가장 두껍다
-      ctx.beginPath();
-      for (let i = 0; i <= n; i++) {
-        const t = i / n;
-        const ang = a0 + (a1 - a0) * t;
-        const rad = rr + ww * 0.5 * taper(t);
-        const x = Math.cos(ang) * rad, y = Math.sin(ang) * rad;
-        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-      }
-      for (let i = n; i >= 0; i--) {
-        const t = i / n;
-        const ang = a0 + (a1 - a0) * t;
-        const rad = rr - ww * 0.5 * taper(t);
-        ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
-      }
-      ctx.closePath();
-    }
-
-    // 검궤 폭을 6겹으로 나눈 사다리 — [색층, 폭 비율, 알파]. 중심으로 갈수록 뜨겁다
-    //   바깥(1.34폭·옅음) → 심(0.18폭·거의 흰색)까지 10단으로 부드럽게
-    const VFX_ARC_LAYERS = (() => {
-      const N = 10, out = [];
-      for (let i = 0; i < N; i++) {
-        const t = i / (N - 1);
-        out.push([t < 0.30 ? "glow" : (t < 0.62 ? "body" : "core"),
-          1.34 - 1.16 * t,
-          0.09 + 0.89 * Math.pow(t, 0.85)]);
-      }
-      return out;
-    })();
-    // 검궤 한 장 — 폭 전체를 주황/자줏으로, 가운데로 갈수록 흰금색/청백색으로
+    // 검궤 한 장 — 진행도 → 시트 프레임(0~4)·알파. 캐릭터 방향으로 뒤집고 칼날 쪽에 밀착시킨다.
+    //   ★ 4번 프레임 후반부에서 alpha 1 → 0 으로 빠지므로 6번 칸(워터마크)은 그리지 않는다.
     function vfxDrawArc(a) {
       const k = Math.max(0, Math.min(1, 1 - a.life / a.dur));       // 0 시작 → 1 끝
-      const e = 1 - Math.pow(1 - k, 2.4);                          // 감속 스윕(끝에서 천천히)
-      const fade = k < 0.5 ? 1 : Math.max(0, 1 - (k - 0.5) / 0.5);
-      if (fade <= 0.03) return;
-      const half = a.sweep * 0.5;
-      const a0 = a.tilt - half;
-      const head = a.tilt + half;
-      const reach = a0 + (head - a0) * e;                          // 지금 칼끝 각도
-      if (reach - a0 < 0.06) return;
-      const r = a.r * (0.97 + 0.05 * k);
-      const w = a.thick;
-      ctx.save();
-      ctx.translate(a.x, a.y);
-      ctx.scale(a.facing || 1, 1);
-      // 1) 폭 전체를 10겹으로 나눠 중심으로 갈수록 뜨겁게 — 계단이 보이지 않는 그라디언트
-      for (let li = 0; li < VFX_ARC_LAYERS.length; li++) {
-        const L = VFX_ARC_LAYERS[li];
-        ctx.fillStyle = vfxCol(a.pal, L[0], L[2] * fade);
-        vfxArcBand(r, w * L[1], a0, reach, 16);
-        ctx.fill();
-      }
-      // 2) 칼끝 섬광
-      if (k < 0.8) {
-        const hx = Math.cos(reach) * r, hy = Math.sin(reach) * r;
-        ctx.fillStyle = vfxCol(a.pal, "core", 0.85 * fade);
-        ctx.beginPath(); ctx.arc(hx, hy, Math.max(1.8, w * 0.10), 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.restore();
+      const f = vfxFrameOf(k);
+      const key = (a.pal === "saeryeong") ? "slash_sae" : "slash_kang";
+      const dir = a.facing || 1;
+      if (f.fi > VFX_STAT.frameMax) VFX_STAT.frameMax = f.fi;
+      if (f.alpha < VFX_STAT.alphaMin) VFX_STAT.alphaMin = f.alpha;
+      VFX_STAT.drawn += 1;
+      vfxDrawSheetFrame(key, f.fi, a.x + dir * (a.dx || 0), a.y, a.size || 180,
+        { rot: a.rot || 0, facing: dir, alpha: f.alpha });
     }
 
-    // 참격선 · 스파크 · 충격파 링 · 흙먼지
+    // 참격선 · 스파크 · 충격파 링 · 흙먼지 · [v63.10.1] 수묵 임팩트 시트
     function drawImpactFx() {
+      // 0) [v63.10.1] 수묵 임팩트 — 피격 적 몸통 중심에 절제된 크기로 (주인공 동작 시야 확보)
+      if (VFX_IMPACT.length && vfxSheetReady("hit_impact")) {
+        for (let i = 0; i < VFX_IMPACT.length; i++) {
+          const im = VFX_IMPACT[i];
+          const k = Math.max(0, Math.min(1, 1 - im.life / im.dur));
+          const f = vfxFrameOf(k);
+          if (f.fi > VFX_STAT.impactFrameMax) VFX_STAT.impactFrameMax = f.fi;
+          if (f.alpha < VFX_STAT.alphaMin) VFX_STAT.alphaMin = f.alpha;
+          vfxDrawSheetFrame("hit_impact", f.fi, im.x, im.y, im.size, { rot: im.rot, alpha: f.alpha });
+        }
+      }
       // 1) 관통 참격선 — 적을 대각선으로 가르는 흰빛 직선 (가운데가 밝고 양 끝이 옅다)
       if (VFX_LINE.length) {
         ctx.save();
@@ -553,16 +712,39 @@
  * ═══════════════════════════════════════════════════════════════════════ */
     if (typeof window !== "undefined") {
       window.__v6310 = {
-        version: "v63.10",
+        version: "v63.10.1",
         caps: () => ({ arc: VFX_CAP_ARC, line: VFX_CAP_LINE, spark: VFX_CAP_SPARK,
-          ring: VFX_CAP_RING, dust: VFX_CAP_DUST, ghost: VFX_GHOST_MAX }),
+          ring: VFX_CAP_RING, dust: VFX_CAP_DUST, ghost: VFX_GHOST_MAX, impact: VFX_CAP_IMPACT }),
         counts: () => ({ arc: VFX_ARC.length, line: VFX_LINE.length, spark: VFX_SPARK.length,
-          ring: VFX_RING.length, dust: VFX_DUST.length,
+          ring: VFX_RING.length, dust: VFX_DUST.length, impact: VFX_IMPACT.length,
           ghost: (typeof player !== "undefined" && player) ? player.afterimages.length : 0 }),
         stat: () => ({ arc: VFX_STAT.arc, line: VFX_STAT.line, spark: VFX_STAT.spark, hits: VFX_STAT.hits,
-          peakArc: VFX_STAT.peakArc, peakLine: VFX_STAT.peakLine, peakSpark: VFX_STAT.peakSpark }),
+          peakArc: VFX_STAT.peakArc, peakLine: VFX_STAT.peakLine, peakSpark: VFX_STAT.peakSpark,
+          impact: VFX_STAT.impact, peakImpact: VFX_STAT.peakImpact,
+          drawn: VFX_STAT.drawn, frameMax: VFX_STAT.frameMax, impactFrameMax: VFX_STAT.impactFrameMax,
+          alphaMin: +VFX_STAT.alphaMin.toFixed(3),
+          lunge: VFX_STAT.lunge, lungeMax: VFX_STAT.lungeMax, lastLunge: VFX_STAT.lastLunge, lungeBlocked: VFX_STAT.lungeBlocked }),
+        // [v63.10.1] 시트 적재 상태 · 프레임 계산 · 전진 스텝 · 다수 피격 완화 계수
+        sheets: () => {
+          const out = {};
+          for (const k in VFX_SHEET) {
+            const sh = VFX_SHEET[k];
+            out[k] = { ready: !!sh.ready, error: !!sh.error, w: sh.img ? (sh.img.naturalWidth || 0) : 0,
+              h: sh.img ? (sh.img.naturalHeight || 0) : 0, cols: sh.cols, rows: sh.rows, frames: sh.frames };
+          }
+          return out;
+        },
+        frameOf: (k) => vfxFrameOf(k),
+        impactSheet: () => VFX_IMPACT.map((im) => ({ x: Math.round(im.x), y: Math.round(im.y), size: im.size,
+          rot: +im.rot.toFixed(2), life: +im.life.toFixed(3) })),
+        lunge: (px) => Math.round(vfxLunge(px) * 10) / 10,
+        popup: () => ({ max: VFX_POPUP.max, win: VFX_POPUP.win, n: VFX_POPUP.at.length,
+          peak: VFX_POPUP.peak || 0, skipped: VFX_POPUP.skipped, textSkipped: VFX_POPUP.textSkipped }),
+        bubbles: () => ({ max: VFX_BUBBLE.max, n: VFX_BUBBLE.n, peak: VFX_BUBBLE.peak,
+          skipped: VFX_BUBBLE.skipped, lifted: VFX_BUBBLE.lifted }),
         arcs: () => VFX_ARC.map((a) => ({ kind: a.kind, tier: a.tier, pal: a.pal,
-          r: +a.r.toFixed(1), thick: +a.thick.toFixed(1), sweep: a.sweep, life: +a.life.toFixed(3) })),
+          r: +a.r.toFixed(1), thick: +a.thick.toFixed(1), sweep: a.sweep, life: +a.life.toFixed(3),
+          size: a.size, rot: +(a.rot || 0).toFixed(3), dx: a.dx, facing: a.facing })),
         lines: () => VFX_LINE.map((l) => ({ life: +l.life.toFixed(3), len: Math.round(l.len) })),
         punch: () => ({ x: +VFX_PUNCH.x.toFixed(2), y: +VFX_PUNCH.y.toFixed(2), vx: +VFX_PUNCH.vx.toFixed(1) }),
         dim: () => ({ t: +VFX_DIM.t.toFixed(3), dur: +VFX_DIM.dur.toFixed(3), alpha: VFX_DIM.alpha }),
@@ -579,8 +761,15 @@
         // 검수용 — 지금 진행도에서 이펙트를 얼려 스크린샷을 안정시킨다 (false 면 해제)
         hold: (v) => { VFX_HOLD = (v === false || v == null) ? null : (typeof v === "number" ? v : 0.62); return VFX_HOLD; },
         reset: () => { VFX_ARC.length = 0; VFX_LINE.length = 0; VFX_SPARK.length = 0; VFX_RING.length = 0; VFX_DUST.length = 0;
+          VFX_IMPACT.length = 0;
           VFX_DIM.t = 0; VFX_DIM.dur = 0; VFX_PUNCH.x = 0; VFX_PUNCH.y = 0; VFX_PUNCH.vx = 0; VFX_PUNCH.vy = 0;
           VFX_STAT.arc = VFX_STAT.line = VFX_STAT.spark = VFX_STAT.hits = 0;
+          VFX_STAT.impact = VFX_STAT.peakImpact = 0;
+          VFX_STAT.drawn = VFX_STAT.frameMax = VFX_STAT.impactFrameMax = 0; VFX_STAT.alphaMin = 1;
+          VFX_STAT.lunge = VFX_STAT.lungeMax = VFX_STAT.lastLunge = VFX_STAT.lungeBlocked = 0;
+          VFX_POPUP.at.length = 0; VFX_POPUP.skipped = VFX_POPUP.peak = VFX_POPUP.textSkipped = 0;
+          for (const tk in VFX_POPUP.textAt) delete VFX_POPUP.textAt[tk];
+          VFX_BUBBLE.n = 0; VFX_BUBBLE.skipped = VFX_BUBBLE.peak = VFX_BUBBLE.lifted = 0;
           VFX_STAT.peakArc = VFX_STAT.peakLine = VFX_STAT.peakSpark = 0; return true; }
       };
     }

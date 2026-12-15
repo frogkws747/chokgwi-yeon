@@ -14,7 +14,9 @@
     }
     html, body {
       width: 100%;
-      height: 100%;
+      /* [v63.8.1] 모바일 주소창이 접히고 펴질 때 높이를 따라가도록 dvh (모르는 브라우저는 100vh) */
+      height: 100vh;
+      height: 100dvh;
       background: #080a0f;
       color: #f4efe6;
       font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
@@ -27,12 +29,17 @@
       position: relative;
       width: 100vw;
       height: 100vh;
+      height: 100dvh;
       max-width: 177.78vh;
+      max-width: 177.78dvh;
       max-height: 56.25vw;
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.9);
       border: 1px solid #473926;
       background: #12151d;
       overflow: hidden;
+      /* [v63.8.1] HUD 배율 — js/hud.js dhLayout() 이 게임 상자 크기를 재서 넣는다.
+         1024×576 이상은 1 (v63.8 그대로), 작은 화면만 1 아래로 내려간다 */
+      --ui-s: 1;
     }
     canvas {
       width: 100%;
@@ -59,8 +66,9 @@
       align-items: stretch;
       gap: 5px;
       min-width: 0;
-      width: var(--left-w, 226px);
-      max-width: var(--left-w, 226px);
+      /* [v63.8.1] 폰 가로·인앱 뷰처럼 게임 상자가 낮으면 미니맵·퀘스트 칸도 같은 비율로 줄어든다 */
+      width: calc(var(--left-w, 226px) * var(--ui-s, 1));
+      max-width: calc(var(--left-w, 226px) * var(--ui-s, 1));
     }
     .right-hud { display: flex; align-items: flex-start; gap: 6px; pointer-events: none; min-width: 0; }
     .right-col { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
@@ -153,8 +161,8 @@
     /* 작은 정사각 미니맵 — 위치·포탈·봉인·보스 점만 간략하게 */
     .minimap {
       position: relative;
-      width: 76px;
-      height: 76px;
+      width: calc(76px * var(--ui-s, 1));
+      height: calc(76px * var(--ui-s, 1));
       flex: 0 0 auto;
       background: radial-gradient(circle at 50% 45%, rgba(30, 41, 33, 0.92), rgba(9, 12, 18, 0.94));
       border: 1px solid rgba(200, 165, 100, 0.42);
@@ -651,9 +659,11 @@
        · 누르면 scale(0.91) + 짧은 빛, 재사용 대기·기력 부족이면 어두운 막이
          아래에서 위로 차오르고 다 차는 순간 반짝인다
        ===================================================================== */
-    :root { --sk-atlas: url("../assets/ui/sk_atlas.webp?v=63.8"); }
+    :root { --sk-atlas: url("../assets/ui/sk_atlas.webp?v=63.8.1"); }
     /* [v63.1] 회피 버튼이 왼쪽에 붙어 무리 폭이 258px 로 넓어졌다 */
-    .action-cluster { position: absolute; right: 10px; bottom: 10px; width: 258px; height: 196px; pointer-events: none; }
+    /* [v63.8.1] 게임 상자 높이에 맞춘 배율 — 낮은 화면(폰 가로·인앱 뷰)에서만 1 아래로 내려간다 */
+    .action-cluster { position: absolute; right: 10px; bottom: 10px; width: 258px; height: 196px; pointer-events: none;
+      transform: scale(var(--ui-s, 1)); transform-origin: 100% 100%; }
     .t-btn {
       position: absolute; border: 0; padding: 0; background: none; border-radius: 50%;
       display: block; overflow: hidden; color: #fff;
@@ -859,7 +869,7 @@
        가로·세로 어느 쪽에서도 비율이 깨지지 않게 cover + vmin 단위만 쓴다.
        ===================================================================== */
     #start-modal {
-      --title-anim: url("../assets/ui/title_anim.webp?v=63.8");
+      --title-anim: url("../assets/ui/title_anim.webp?v=63.8.1");
       background: #05070b;
       padding: 0;
       overflow: hidden;
@@ -959,7 +969,7 @@
       inset: 0;
       background:
         linear-gradient(180deg, rgba(7, 9, 15, 0.14) 0%, rgba(7, 9, 15, 0.45) 55%, rgba(7, 9, 15, 0.88) 100%),
-        url("../assets/ui/prologue_bg.jpg?v=63.8") center center / cover no-repeat;
+        url("../assets/ui/prologue_bg.jpg?v=63.8.1") center center / cover no-repeat;
       display: none;
       flex-direction: column;
       align-items: center;
@@ -1077,7 +1087,7 @@
       font-weight: 800;
     }
 /* [v37] 장비 인벤토리 · 6등급 · 경험치 강화 */
-:root { --gear-atlas: url("../assets/ui/gear_atlas.webp?v=63.8"); }
+:root { --gear-atlas: url("../assets/ui/gear_atlas.webp?v=63.8.1"); }
 .gi {
   display: inline-block; width: 44px; height: 44px; flex: 0 0 auto;
   background-image: var(--gear-atlas); background-repeat: no-repeat;
@@ -1378,6 +1388,20 @@
       #menu-bar { gap: 3px; }
       /* 세로 띠에서는 버튼 묶음을 0.72배로 줄여 필드와 HUD 자리를 남긴다 */
       .action-cluster { transform: scale(0.72); transform-origin: 100% 100%; }
+    }
+    /* =====================================================================
+       [v63.8.1] 낮은 가로 화면(폰 가로·인앱 브라우저) — ☰ 메뉴 줄과 세부 패널을
+       줄여 한 줄에 다 들어가게 한다. 세로·데스크톱 화면은 손대지 않는다.
+       ===================================================================== */
+    @media (max-height: 460px) and (orientation: landscape) {
+      .ms-item { padding: 5px 7px; font-size: 10.5px; min-height: 28px; gap: 3px; }
+      .ms-item em { display: none; }
+      .ms-item.close { padding: 5px 7px; }
+      #menu-bar { gap: 3px; }
+      #ms-sub { width: 190px; padding: 6px; gap: 4px; }
+      .menu-item { padding: 6px 8px; font-size: 11px; }
+      .menu-item em { font-size: 9px; }
+      .menu-help { font-size: 8.5px; }
     }
     /* =====================================================================
        [v39] 비밀 개발자 맵 에디터 — 일반 화면에서는 흔적도 보이지 않는다

@@ -108,23 +108,23 @@
     //   그 장면 나레이션을 처음부터 다시 재생한다(작은 안내 한 줄만 띄운다).
     // =========================================================================
     const PF_SCENES = [
-      { img: "assets/cutscene/scene1.webp?v=63.8",
-        audio: "assets/audio/cutscene/scene1.mp3?v=63.8",
+      { img: "assets/cutscene/scene1.webp?v=63.8.1",
+        audio: "assets/audio/cutscene/scene1.mp3?v=63.8.1",
         text: "참혹했던 전란이 잦아든 조선. 평온도 잠시... 남쪽 변방에서 기괴한 실종이 이어지기 시작했다." },
-      { img: "assets/cutscene/scene2.webp?v=63.8",
-        audio: "assets/audio/cutscene/scene2.mp3?v=63.8",
+      { img: "assets/cutscene/scene2.webp?v=63.8.1",
+        audio: "assets/audio/cutscene/scene2.mp3?v=63.8.1",
         text: "백성을 해친 것은 범도, 들짐승도 아니었다. 어둠 속에서 깨어난 끔찍한 악귀들." },
-      { img: "assets/cutscene/scene3.webp?v=63.8",
-        audio: "assets/audio/cutscene/scene3.mp3?v=63.8",
+      { img: "assets/cutscene/scene3.webp?v=63.8.1",
+        audio: "assets/audio/cutscene/scene3.mp3?v=63.8.1",
         text: "민심의 혼란을 막기 위해, 왕은 범을 잡는 부대 '착호갑사'의 출정을 명한다." },
-      { img: "assets/cutscene/scene4.webp?v=63.8",
-        audio: "assets/audio/cutscene/scene4.mp3?v=63.8",
+      { img: "assets/cutscene/scene4.webp?v=63.8.1",
+        audio: "assets/audio/cutscene/scene4.mp3?v=63.8.1",
         text: "그러나 그 이면엔 금기된 사내 '강찬'과 비밀무사 '새령'을 향한 은밀한 밀명이 숨겨져 있었다." },
-      { img: "assets/cutscene/scene5.webp?v=63.8",
-        audio: "assets/audio/cutscene/scene5.mp3?v=63.8",
+      { img: "assets/cutscene/scene5.webp?v=63.8.1",
+        audio: "assets/audio/cutscene/scene5.mp3?v=63.8.1",
         text: "세상엔 범을 잡는 군사로, 어둠 속에선 악귀를 베는 자들로 불리는 이름... '착귀갑사'. 조선을 집어삼키려는 거대한 음모에 맞서, 지금 사냥이 시작된다." }
     ];
-    const PF_BGM_SRC = "assets/audio/cutscene/cutscene_bgm.mp3?v=63.8";
+    const PF_BGM_SRC = "assets/audio/cutscene/cutscene_bgm.mp3?v=63.8.1";
     const PF_BGM_VOL = 0.25;      // 배경 음악은 나레이션을 덮지 않게 25%
     const PF_GAP = 600;           // 대사 종료 → 다음 장면 (0.6초)
     const PF_DIP = 300;           // 장면 전환 시 이미지가 잠깐 가라앉는 시간

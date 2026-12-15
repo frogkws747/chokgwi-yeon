@@ -9,8 +9,9 @@
  * 원본 v63.4 단일 HTML을 기능 변경 없이 잘라 옮긴 파일이다.
  * ========================================================================= */
 
-/* --- 이 파일이 선언하는 전역 (1개) ---
-   loop
+/* --- 이 파일이 선언하는 전역 (4개) ---
+   loop · fsApi · v6381ToggleFullscreen · v6381LabelFullscreen
+   ([v63.8.1] 전체화면 — ☰ 메뉴 '⛶ 전체화면' 버튼이 부른다)
    ------------------------------------ */
     function loop(now) {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -32,6 +33,71 @@
       const search = (typeof location !== "undefined" && location && location.search) || "";
       if (/(?:^|[?&])dev=1(?:&|$)/.test(search)) v39UnlockDev();
     } catch (e) {}
+
+    // =========================================================================
+    // [v63.8.1] ⛶ 전체화면 — ☰ 메뉴 → 기타 맨 위 버튼
+    //   · 폰 가로에서 주소창·툴바를 걷어내고 화면을 가득 채운다
+    //   · 들어갈 때 가로 고정(screen.orientation.lock)을 시도하고, 안 되는 브라우저는 조용히 넘긴다
+    //   · 버튼 라벨만 상태를 따라간다 (⛶ 전체화면 / ⛶ 전체화면 해제)
+    // =========================================================================
+    const fsApi = {
+      on: () => !!(document.fullscreenElement || document.webkitFullscreenElement),
+      request: () => {
+        const de = document.documentElement;
+        const fn = de.requestFullscreen || de.webkitRequestFullscreen;
+        if (typeof fn !== "function") return null;                       // 미지원(구형 iOS 등) — 조용히 무시
+        try { return fn.call(de, { navigationUI: "hide" }); } catch (e) { return null; }
+      },
+      exit: () => {
+        const fn = document.exitFullscreen || document.webkitExitFullscreen;
+        if (typeof fn !== "function") return null;
+        try { return fn.call(document); } catch (e) { return null; }
+      },
+      lock: () => {
+        try {
+          const p = screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape");
+          if (p && p.catch) p.catch(() => {});
+        } catch (e) {}
+      },
+      unlock: () => {
+        try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+      }
+    };
+
+    function v6381LabelFullscreen() {
+      const btn = document.getElementById("fullscreen-toggle");
+      if (!btn) return;
+      btn.innerHTML = fsApi.on() ? "⛶ 전체화면 해제 <em>가로 고정</em>" : "⛶ 전체화면 <em>가로 고정</em>";
+    }
+
+    function v6381ToggleFullscreen() {
+      if (!fsApi.on()) {
+        const p = fsApi.request();
+        if (p && p.then) {
+          p.then(() => { fsApi.lock(); setTimeout(layoutHud, 60); }).catch(() => {});
+        } else {
+          fsApi.lock();
+        }
+      } else {
+        const p = fsApi.exit();
+        if (p && p.catch) p.catch(() => {});
+        fsApi.unlock();
+      }
+      setTimeout(v6381LabelFullscreen, 80);
+    }
+
+    (function v6381WireFullscreen() {
+      const btn = document.getElementById("fullscreen-toggle");
+      if (!btn) return;
+      btn.addEventListener("click", (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        v6381ToggleFullscreen();
+      });
+      const sync = () => { v6381LabelFullscreen(); setTimeout(() => { if (typeof layoutHud === "function") layoutHud(); }, 60); };
+      document.addEventListener("fullscreenchange", sync);
+      document.addEventListener("webkitfullscreenchange", sync);
+      v6381LabelFullscreen();
+    })();
 
     // [v39] 하네스/검수용 핸들 (일반 화면에는 영향 없음)
     if (typeof window !== "undefined") {
@@ -607,6 +673,29 @@
           if (cutsceneEl && cutsceneEl.classList) cutsceneEl.classList.remove("active");
           if (dialogueLineEl) dialogueLineEl.textContent = "";
         }
+      };
+      // [v63.8.1] 하네스/검수용 — 화면 배율 · HUD 점유율 · 전체화면 상태
+      window.__v6381 = {
+        version: "v63.8.1",
+        uiScale: () => getComputedStyle(document.getElementById("game-wrap")).getPropertyValue("--ui-s").trim(),
+        boxes: () => {
+          const wrap = document.getElementById("game-wrap");
+          const wr = wrap.getBoundingClientRect();
+          const pick = (sel) => {
+            const el = document.querySelector(sel);
+            if (!el) return null;
+            const r = el.getBoundingClientRect();
+            if (!r.width) return null;
+            return { w: Math.round(r.width), h: Math.round(r.height),
+                     pw: Math.round((r.width / wr.width) * 1000) / 10, ph: Math.round((r.height / wr.height) * 1000) / 10 };
+          };
+          return { wrap: { w: Math.round(wr.width), h: Math.round(wr.height) },
+                   minimap: pick("#minimap"), leftHud: pick(".left-hud"), cluster: pick(".action-cluster"),
+                   atk: pick("#btn-atk"), dodge: pick("#btn-dodge"), hudp: pick("#hudp-kc") };
+        },
+        fullscreen: () => ({ on: fsApi.on(),
+          label: (document.getElementById("fullscreen-toggle") || {}).textContent || "" }),
+        toggle: () => v6381ToggleFullscreen()
       };
     }
 

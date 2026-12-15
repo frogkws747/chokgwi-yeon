@@ -65,8 +65,8 @@
     const HUD_FONT = '"Malgun Gothic","Apple SD Gothic Neo",sans-serif';
     // 프레임 그림 — 사용자 원본 124846.jpg 에서 누끼만 딴 두 장
     const HUD_FRAME_SRC = {
-      kc: "assets/ui/hud_frame_kc.webp?v=63.8",
-      sr: "assets/ui/hud_frame_sr.webp?v=63.8"
+      kc: "assets/ui/hud_frame_kc.webp?v=63.8.1",
+      sr: "assets/ui/hud_frame_sr.webp?v=63.8.1"
     };
     // 프레임 그림 안쪽 10칸 슬롯 [x, y, w, h] — 금테 안쪽만 뽑은 좌표
     const HUD_CELLS = {
@@ -413,6 +413,9 @@
       const wr = wrap.getBoundingClientRect();
       const W = Math.round(wr.width) || 1024;
       const H = Math.round(wr.height) || 576;
+      // [v63.8.1] HUD 배율 — 1024×576 을 1 로 두고, 폰 가로·인앱 뷰처럼 상자가 작을 때만 비례해 줄인다.
+      //   0.58 아래로는 내리지 않는다 (버튼이 손가락보다 작아지면 못 누른다)
+      const uiS = Math.round(Math.max(0.58, Math.min(1, Math.min(W / 1024, H / 576))) * 1000) / 1000;
       // 화면 방향 — 게임 띠는 늘 16:9 라서 띠 비율이 아니라 창(뷰포트)으로 판단한다
       const portrait = (typeof window !== "undefined" && window.innerHeight > window.innerWidth);
       const aspect = HUD_SRC_W / HUD_SRC_H;
@@ -440,6 +443,7 @@
       DHR.panelH = ph;
       DHR.dpr = dpr;
       DHR.portrait = portrait;
+      DHR.uiScale = uiS;
       DHR.left = Math.round(wr.left);
       DHR.top = Math.round(wr.top);
       // 미니맵·퀘스트 칸이 이 높이 아래로 내려앉는다
@@ -448,6 +452,7 @@
       // 화면 위쪽에 그리는 게임 배너(마을 도착·보스 경고)가 HUD 아래로 내려오게 캔버스 y 를 잡아 둔다
       DHR.bannerY = Math.max(92, Math.round(((panelTop + ph) / Math.max(1, H)) * (canvas.height || 576)) + 14);
       if (wrap.style && wrap.style.setProperty) {
+        wrap.style.setProperty("--ui-s", String(uiS));     // [v63.8.1] 작은 화면 HUD·버튼 배율 (CSS 가 쓴다)
         wrap.style.setProperty("--hudp-w", Math.round(pw) + "px");
         wrap.style.setProperty("--hudp-h", Math.round(ph) + "px");
         wrap.style.setProperty("--hudp-top", panelTop + "px");
@@ -460,7 +465,7 @@
       DHR.mpDisp = isFinite(DHR.mp) ? DHR.mp : 0;
       dhBindTagTap();
       dhBindQuestBox();
-      return { W: W, H: H, portrait: portrait, w: Math.round(pw), h: Math.round(ph),
+      return { W: W, H: H, portrait: portrait, w: Math.round(pw), h: Math.round(ph), uiScale: uiS,
                panel: { kc: { x: 4, y: 2 }, sr: { x: Math.round(W - pw - 4), y: 2 } } };
     }
 

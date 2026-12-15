@@ -651,7 +651,7 @@
        · 누르면 scale(0.91) + 짧은 빛, 재사용 대기·기력 부족이면 어두운 막이
          아래에서 위로 차오르고 다 차는 순간 반짝인다
        ===================================================================== */
-    :root { --sk-atlas: url("../assets/ui/sk_atlas.webp?v=63.7"); }
+    :root { --sk-atlas: url("../assets/ui/sk_atlas.webp?v=63.8"); }
     /* [v63.1] 회피 버튼이 왼쪽에 붙어 무리 폭이 258px 로 넓어졌다 */
     .action-cluster { position: absolute; right: 10px; bottom: 10px; width: 258px; height: 196px; pointer-events: none; }
     .t-btn {
@@ -859,7 +859,7 @@
        가로·세로 어느 쪽에서도 비율이 깨지지 않게 cover + vmin 단위만 쓴다.
        ===================================================================== */
     #start-modal {
-      --title-anim: url("../assets/ui/title_anim.webp?v=63.7");
+      --title-anim: url("../assets/ui/title_anim.webp?v=63.8");
       background: #05070b;
       padding: 0;
       overflow: hidden;
@@ -959,7 +959,7 @@
       inset: 0;
       background:
         linear-gradient(180deg, rgba(7, 9, 15, 0.14) 0%, rgba(7, 9, 15, 0.45) 55%, rgba(7, 9, 15, 0.88) 100%),
-        url("../assets/ui/prologue_bg.jpg?v=63.7") center center / cover no-repeat;
+        url("../assets/ui/prologue_bg.jpg?v=63.8") center center / cover no-repeat;
       display: none;
       flex-direction: column;
       align-items: center;
@@ -1077,7 +1077,7 @@
       font-weight: 800;
     }
 /* [v37] 장비 인벤토리 · 6등급 · 경험치 강화 */
-:root { --gear-atlas: url("../assets/ui/gear_atlas.webp?v=63.7"); }
+:root { --gear-atlas: url("../assets/ui/gear_atlas.webp?v=63.8"); }
 .gi {
   display: inline-block; width: 44px; height: 44px; flex: 0 0 auto;
   background-image: var(--gear-atlas); background-repeat: no-repeat;
@@ -1512,6 +1512,60 @@
       opacity: 0; pointer-events: none; transition: opacity 0.18s ease, transform 0.18s ease;
     }
     #dev-toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    /* =====================================================================
+       [v63.8] 🎛️ 스프라이트 튜닝 패널 (DEV 전용 · 모바일 손가락 크기)
+       ===================================================================== */
+    #tune-toggle { display: none !important; }
+    body.devmode #tune-toggle { display: flex !important; }
+    #tune-panel {
+      display: none; position: absolute; left: 6px; bottom: 6px; z-index: 45;
+      width: min(430px, calc(100% - 12px)); flex-direction: column; gap: 4px;
+      padding: 6px 7px 7px; border-radius: 10px;
+      background: linear-gradient(180deg, rgba(9,12,18,0.95), rgba(9,12,18,0.90));
+      border: 1px solid #7c5c2a; box-shadow: 0 8px 22px rgba(0,0,0,0.55);
+      font-family: inherit; color: #f4e7c9;
+    }
+    body.tuning #tune-panel { display: flex; }
+    .tp-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .tp-title { font-size: 11px; font-weight: 800; color: #fbd38d; }
+    .tp-title em { font-style: normal; font-size: 10px; color: #86efac; margin-left: 3px; }
+    .tp-x {
+      flex: 0 0 auto; width: 24px; height: 22px; border-radius: 6px; border: 1px solid #4b3b22;
+      background: #1a1f2a; color: #f4e7c9; font-size: 12px; font-weight: 800; font-family: inherit;
+      touch-action: manipulation;
+    }
+    .tp-row { display: flex; align-items: center; gap: 4px; }
+    .tp-scroll {
+      overflow-x: auto; overflow-y: hidden; touch-action: pan-x;
+      -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 1px;
+    }
+    .tp-scroll::-webkit-scrollbar { height: 0; }
+    .tp-chip {
+      flex: 0 0 auto; padding: 4px 8px; border-radius: 20px; border: 1px solid #3d3324;
+      background: #151a24; color: #cbd5e1; font-size: 10px; font-weight: 800;
+      font-family: inherit; white-space: nowrap; touch-action: manipulation;
+    }
+    .tp-chip.active { background: #b45309; border-color: #fbbf24; color: #fff7e6; }
+    .tp-chip.dirty::after { content: "•"; color: #22c55e; margin-left: 3px; }
+    .tp-ctl { flex-wrap: wrap; }
+    .tp-lab { flex: 0 0 auto; font-size: 9.5px; font-weight: 800; color: #93c5fd; }
+    .tp-btn {
+      flex: 0 0 auto; min-width: 30px; height: 26px; padding: 0 7px; border-radius: 7px;
+      border: 1px solid #4b3b22; background: #1a1f2a; color: #f4e7c9;
+      font-size: 11px; font-weight: 800; font-family: inherit; touch-action: manipulation;
+    }
+    .tp-btn:active { background: #2c3444; }
+    .tp-btn.wide { min-width: 92px; }
+    .tp-btn.on { background: #1e3a8a; border-color: #60a5fa; color: #dbeafe; }
+    .tp-btn.copy { background: #14532d; border-color: #22c55e; color: #dcfce7; }
+    .tp-val {
+      flex: 0 0 auto; min-width: 42px; text-align: center; font-size: 10.5px; font-weight: 800;
+      color: #e2e8f0; font-family: ui-monospace, Menlo, monospace;
+    }
+    .tp-note { font-size: 9px; line-height: 1.3; color: #94a3b8; font-weight: 700; }
+    @media (orientation: portrait) {
+      #tune-panel { width: calc(100% - 12px); }
+    }
     /* =====================================================================
        [v41] 프롤로그 컷신 — 착귀갑사 5장면 (일러스트 · 나레이션 · BGM · 자막)
        ===================================================================== */

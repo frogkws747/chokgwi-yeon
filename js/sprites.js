@@ -13,7 +13,7 @@
    BAKE_HQ, CHAR_SHARP_AMOUNT, sharpenBakedFrame, bakeCharFrame, CHAR_SET_LRU, CHAR_SET_PER_SHEET
    CHAR_SET_MAX_HERO, CHAR_SET_MAX_FOLK, CHAR_SET_MAX_TOTAL, charSetDrop, charSetCap, charSetKeep
    charSetTouch, charFrameSet, charBakeFill, drawCharSheetFrame, CHAR_BAKE_QUEUE, charBakeTimer
-   charBakeWarm, drawSpriteFrameAt
+   charBakeWarm, drawSpriteFrameAt, charTuneBust
    ------------------------------------ */
     const CHAR_FRAME_CACHE = new Map();     // "시트키@배율" → { scale, w, h, frames: [canvas|null] }
     const CHAR_BBOX_CACHE = new Map();      // 시트키 → [{x,y,w,h}|null] (칸 안 그림 경계)
@@ -337,6 +337,24 @@
     function charSetTouch(ck) {
       if (CHAR_SET_LRU.has(ck)) { CHAR_SET_LRU.delete(ck); CHAR_SET_LRU.set(ck, true); }
     }
+    // [v63.8] 🎛️ 튜닝표를 고치면 그 시트로 구운 벌을 **전부 버린다**.
+    //   주인공 시트의 캐시 키는 "시트@hero@d0.89" 라 배율이 바뀌어도 키가 그대로다 →
+    //   옛 배율로 구운 캐시가 남는다. 그래서 바꾼 시트만 골라 버리고 다음 프레임에 다시 굽는다.
+    //   (적 시트는 키에 배율이 들어가 자동으로 새로 구우므로 필요 없다 — 그래도 같이 버려 준다)
+    function charTuneBust(key) {
+      try {
+        // ① 프레임별 '굽는 배율표'(HERO_FRAME_SCALE)를 먼저 버린다 — 이 표는 시트당 한 번만 만들어져서
+        //    표를 안 지우면 배율을 바꿔도 예전 배율이 그대로 쓰인다.
+        if (key) HERO_FRAME_SCALE.delete(key); else HERO_FRAME_SCALE.clear();
+        // ② 그 시트로 구운 캔버스 벌을 버린다
+        if (key) {
+          const list = CHAR_SET_PER_SHEET.get(key);
+          if (list) list.slice().forEach((ck) => charSetDrop(ck));
+        } else {
+          CHAR_SET_PER_SHEET.forEach((list) => list.slice().forEach((ck) => charSetDrop(ck)));
+        }
+      } catch (_) {}
+    }
 
     function charFrameSet(key, cfg, entry, scale, scaleOf, defer, sharp) {
       // [v61.2] scaleOf(프레임번호) 를 주면 프레임마다 다른 배율로 굽는다(주인공 시트 전용).
@@ -468,7 +486,9 @@
         "kc_dodge", "sr_dodge", "folk_jumo", "folk_medic", "folk_kid", "folk_smith", "folk_guard2", "folk_master", "folk_quest", "folk_guard1"]), 900);
     }
 
-    function drawSpriteFrameAt(charKey, x, y, z, facing, isMoving, isAttacking, isSkillActive, skillColor, alpha = 1.0, attackKind = null, skillId = null, fixedFrameIdx = null, isDown = false, isHurt = false, scaleMul = 1) {
+    // [v63.8] animOverride — 검수·튜닝 패널용. 컷을 고정해 그릴 때도 '어느 동작의 컷인지' 알려 주면
+    //   CHAR_SPRITE_TUNE 의 footY·flipX 가 그대로 적용된다(게임 플레이 경로에서는 항상 null).
+    function drawSpriteFrameAt(charKey, x, y, z, facing, isMoving, isAttacking, isSkillActive, skillColor, alpha = 1.0, attackKind = null, skillId = null, fixedFrameIdx = null, isDown = false, isHurt = false, scaleMul = 1, animOverride = null) {
       let cfg = EMBEDDED_SPRITES[charKey];
       let entry = spriteCache[charKey];
       let sheetKeyUsed = charKey;      // [v59.0] 실제로 쓰는 시트(좌우·주문 시트 포함) — 베이크 캐시 키
@@ -476,9 +496,11 @@
 
       let frameIdx = fixedFrameIdx;
       let drawFacing = facing;
+      let animKeyUsed = animOverride || null;          // [v63.8] 튜닝표(시트×동작) 조회용
       let animFix = 1;                                 // [v61.1] 시트·동작별 보정 배율
       if (frameIdx === null || frameIdx === undefined) {
         const animKey = getSmoothAnimKey(charKey, z, isMoving, attackKind, skillId, isAttacking, isSkillActive, isDown, isHurt);
+        animKeyUsed = animKey;
         // [v58.5] 강찬 — 왼쪽 대기·걷기·달리기는 왼쪽 전용 시트, 스킬 시전은 주문 시트를 쓴다
         let sheetKey = charKey;
         if (charKey === "kangchan") {
@@ -540,17 +562,22 @@
       const sy = row * cfg.frameH;
       const py = y - z;
 
+      // [v63.8] 🎛️ 튜닝표 — 발높이(footY)·좌우반전(flipX)은 **그리기 단계에서만** 적용한다.
+      //   배율(scale)은 이미 굽는 값 안에 들어가 있다(heroFrameScale·enemyScale) — 여기서 또 곱하지 않는다.
+      const tuneFoot = animKeyUsed ? charTuneFoot(sheetKeyUsed, animKeyUsed) : 0;
+      const tuneFlip = animKeyUsed ? charTuneFlip(sheetKeyUsed, animKeyUsed) : false;
+
       ctx.save();
       ctx.globalAlpha = alpha;
       // [v59.0] 정수 픽셀 스냅 — 소수점 좌표는 캔버스를 서브픽셀 샘플링(느린 경로)으로 만든다
-      ctx.translate(Math.round(x), Math.round(py));
+      ctx.translate(Math.round(x), Math.round(py + tuneFoot));
       // [v61.2] 시트·동작별 보정은 '굽기'에서 이미 끝났다 — 여기서는 마을 Y축 원근만 곱한다.
       //   (v61.1 은 여기서 한 번 더 늘리고 줄여 이중 리샘플링 블러가 생겼다)
       const sm = (scaleMul || 1);
       // [v63.3] 크기(원근)는 굽는 배율로 옮겼다 — 여기서 다시 곱하면 두 번째 리샘플로 뭉개진다.
       //   변환에는 좌우 반전만 남긴다.
       const dq = depthQuant(sm);
-      ctx.scale(drawFacing, 1);
+      ctx.scale(drawFacing * (tuneFlip ? -1 : 1), 1);
 
       if (isSkillActive) {
         // [v30] 몸을 감싸는 큰 링은 이펙트를 가려서 옅은 발밑 광휘로만 남긴다

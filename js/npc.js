@@ -11,7 +11,7 @@
    DO_CHIEF_PORTRAIT, DO_BOSS_PORTRAIT, BOSS_INTRO_LINES, SHADOW_BOSS_PORTRAIT, ELDER_POOL, GIVER_KEYWORDS
    giverPortrait, TOWN_FACE_POOLS, TOWN_FACE_ROT, townPortraits, fieldEnemyPortrait, RESCUE_PORTRAIT
    FALLEN_PORTRAIT, ENVOY_ATLAS_URI, ENVOY_FRAMES, envoyAtlasImg, envoyAtlasReady, envoyIdxFor
-   drawNpcGroundShadow, drawEnvoyNpc, RESIDENT_ATLAS_URI, RESIDENT_ATLAS_W, RESIDENT_ATLAS_H, RESIDENT_FRAMES
+   drawNpcGroundShadow, drawGroundShadow, drawEnvoyNpc, RESIDENT_ATLAS_URI, RESIDENT_ATLAS_W, RESIDENT_ATLAS_H, RESIDENT_FRAMES
    residentAtlasImg, residentAtlasReady, residentMeasured, resMeasureFrames, FALLEN_ATLAS_URI, FALLEN_ATLAS_W
    FALLEN_ATLAS_H, FALLEN_FRAMES, fallenAtlasImg, fallenAtlasReady, fallenMeasured, fallenMeasureFrames
    RESCUE_SPRITE, FALLEN_SPRITE, FALLEN_SPRITE_POOL, fallenIdxFor, fallenFrameOf, drawFallenSprite
@@ -118,7 +118,7 @@
     //   · 8명 모두 '신발 바닥'을 기준선으로 삼아 몸 높이를 118px로 맞췄다 (강찬 116 · 주민 114)
     //   · 발끝 아래로 삐져나온 연기(pad)만 땅에 깔리고, 신발은 지면 y에 정확히 닿는다
     // =========================================================================
-    const ENVOY_ATLAS_URI = "assets/npc/envoy_atlas.webp?v=63.7";
+    const ENVOY_ATLAS_URI = "assets/npc/envoy_atlas.webp?v=63.8";
     const ENVOY_FRAMES = [
       { tag: "검을 든 전령", r: [2, 22, 140, 238], w: 70, h: 119, pad: 1, bx: 46, bw: 12, head: 0 },
       { tag: "삿갓·두루마리 전령", r: [144, 24, 94, 236], w: 47, h: 118, pad: 0, bx: 48, bw: 9, head: 0 },
@@ -150,12 +150,29 @@
     // [v54] NPC 공통 접지 그림자 — 그림자 '가운데'에 신발이 닿는다.
     //   (예전엔 그림자를 y+2에 그려 발밑 아래로 삐져나와, NPC가 그림자 위에 떠 보였다)
     function drawNpcGroundShadow(x, y, rx, ry, dy) {
-      const hh = (ry == null) ? Math.max(3.5, rx * 0.30) : ry;
-      const yy = (dy == null) ? -1 : dy;
-      ctx.fillStyle = "rgba(0,0,0,0.42)";
-      ctx.beginPath();
-      ctx.ellipse(x, y + yy, rx, hh, 0, 0, Math.PI * 2);
-      ctx.fill();
+      // [v63.8] 🕯️ 공통 바탕 그림자로 통일 — NPC·주민·플레이어·적이 같은 함수를 쓴다
+      drawGroundShadow(x, y, rx, ry, 0, 0.42, dy);
+    }
+    // ═══════════════════════════════════════════════════════════════════════
+    // [v63.8] 🕯️ 공통 타원 바닥 그림자 — 발바닥 중앙(x, y)에 깔리는 유일한 그림자.
+    //   바깥으로 옅게 번지는 타원 + 중심의 진한 타원 두 겹이라 경계가 딱딱하지 않다.
+    //   · rx, ry : 그림자 반지름(px) — 부르는 쪽이 캐릭터 크기×원근으로 정한다
+    //   · z      : 점프 높이. 높을수록 작고 옅어진다(260px 에서 최소)
+    //   · alpha  : 0.42 기본(예전 NPC 그림자와 같은 진하기)
+    //   · dy     : y 보정(기본 -1 — 발끝 살짝 위)
+    // ═══════════════════════════════════════════════════════════════════════
+    function drawGroundShadow(x, y, rx, ry, z, alpha, dy) {
+      const r0 = (typeof rx === "number" && isFinite(rx) && rx > 0) ? rx : 12;
+      const h0 = (typeof ry === "number" && isFinite(ry) && ry > 0) ? ry : Math.max(3.5, r0 * 0.30);
+      const zz = Math.max(0, Number(z) || 0);
+      const k = Math.max(0, Math.min(1, zz / 260));          // 점프 높이 0 → 1
+      const sc = 1 - 0.55 * k;                               // 크기 100% → 45%
+      const a0 = (typeof alpha === "number" ? alpha : 0.42) * (1 - 0.55 * k);   // 진하기 100% → 45%
+      const yy = y + ((dy == null) ? -1 : dy);
+      ctx.fillStyle = "rgba(0,0,0," + (a0 * 0.40).toFixed(3) + ")";
+      ctx.beginPath(); ctx.ellipse(x, yy, r0 * sc * 1.24, h0 * sc * 1.42, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0," + a0.toFixed(3) + ")";
+      ctx.beginPath(); ctx.ellipse(x, yy, r0 * sc, h0 * sc, 0, 0, Math.PI * 2); ctx.fill();
     }
     // [v54] 그림자 전령 — 벡터 도형 대신 시트 스프라이트로 세운다
     function drawEnvoyNpc(npc) {
@@ -200,7 +217,7 @@
     //   · 자세와 무관하게 '몸이 땅에 닿는 점'(몸통 bbox 하단 중앙)을 앵커로 삼아 눕고 앉은 자가 뜨지 않는다
     //   · 16명 모두 같은 배율(0.34배) → 선 자 키가 마을 주민(114px)·강찬(116px)과 맞는다
     // =========================================================================
-    const RESIDENT_ATLAS_URI = "assets/npc/resident_atlas.webp?v=63.7";
+    const RESIDENT_ATLAS_URI = "assets/npc/resident_atlas.webp?v=63.8";
     const RESIDENT_ATLAS_W = 1024;
     const RESIDENT_ATLAS_H = 1422;
     const RESIDENT_FRAMES = [
@@ -287,7 +304,7 @@
     //   · 몸이 땅에 닿는 점(몸통 알파 하단)을 앵커로 삼아 눕힌 자가 뜨지 않는다 (padB·bodyCx 는 런타임 측정)
     //   · 그리는 크기는 누운 몸 길이가 선 자 키(217px)와 비슷해지게 잡았다
     // =========================================================================
-    const FALLEN_ATLAS_URI = "assets/npc/fallen_atlas.webp?v=63.7";
+    const FALLEN_ATLAS_URI = "assets/npc/fallen_atlas.webp?v=63.8";
     const FALLEN_ATLAS_W = 1570;
     const FALLEN_ATLAS_H = 648;
     const FALLEN_FRAMES = [
@@ -1012,8 +1029,8 @@
     initPortraitAtlas();
 
     const PORTRAIT_URIS = {
-      kangchan: "assets/portraits/kangchan.jpg?v=63.7",
-      saeryeong: "assets/portraits/saeryeong.jpg?v=63.7"
+      kangchan: "assets/portraits/kangchan.jpg?v=63.8",
+      saeryeong: "assets/portraits/saeryeong.jpg?v=63.8"
     };
     const portraitWrapEl = document.getElementById("dialogue-portrait-wrap");
     const portraitImgEl = document.getElementById("dialogue-portrait-img");

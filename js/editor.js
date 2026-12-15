@@ -26,6 +26,8 @@
    drawEditorOverlay, drawEditorSelection, v39El, v39Toast, v39SyncZoneLabel, v39SyncHideBtn
    v39SetHideDefaults, v39ToggleHideDefaults, v39SyncEditRow, v39Chip, v39BuildPalette, v39Export
    v39CopyExport, v39Reset, v39TapBadge, v39UnlockDev, v39WireEditorUI
+   TUNE_CHARS, TUNE_ANIM_LABEL, v638Tune, v638TuneAnims, v638TuneBuild, v638TuneSync, v638TuneSet
+   v638TuneStep, v638TuneFlip, v638TuneReset, v638TuneCopy, v638TuneOpen, v638TuneClose, v638TuneWire
    ------------------------------------ */
     const edJoy = { x: 0, y: 0, active: false, id: null, mode: "cam", moving: false, lastWarn: 0, presses: 0 };
     const ED_JOY_R = 42;
@@ -1113,9 +1115,11 @@
       if (document.body && document.body.classList) document.body.classList.add("devmode");
       const et = v39El("editor-toggle");
       if (et && et.style) et.style.display = "flex";
+      const tt = v39El("tune-toggle");            // [v63.8] 🎛️ 스프라이트 튜닝 패널도 함께 열린다
+      if (tt && tt.style) tt.style.display = "flex";
       const badge = document.querySelector("#menu-panel .ver-badge");
       if (badge && badge.classList) badge.classList.add("dev");
-      v39Toast("🛠️ 개발자 모드 — ☰ 메뉴에 [맵 에디터]가 열렸습니다");
+      v39Toast("🛠️ 개발자 모드 — ☰ 메뉴에 [맵 에디터]·[스프라이트 튜닝]이 열렸습니다");
       return true;
     }
     function v39WireEditorUI() {
@@ -1172,5 +1176,238 @@
 
     // [v39] 부팅 시 커스텀 맵 로드 — 모든 상수/함수가 준비된 이 시점에 한 번
 
+    // ═══════════════════════════════════════════════════════════════════════
+    // [v63.8] 🎛️ 스프라이트 튜닝 패널 (DEV 전용) — CHAR_SPRITE_TUNE 미세조정기
+    //   캐릭터 시트 → 동작을 고르고 배율(±1%)/발높이(±1px)/좌우반전을 바로 바꿔 본다.
+    //   바꾼 값은 그 자리에서 다시 구워( charTuneBust ) 게임 화면에 바로 반영되고,
+    //   [📋 JSON 복사] 로 표 전체를 복사해 작업자에게 넘기면 다음 판에 기본값이 된다.
+    //   모바일: 칩·버튼은 손가락 크기(26px), 패널은 좌하단에 고정.
+    // ═══════════════════════════════════════════════════════════════════════
+    const TUNE_CHARS = [
+      { key: "kangchan", name: "강찬" },
+      { key: "kangchan_l", name: "강찬 좌" },
+      { key: "saeryeong", name: "새령" },
+      { key: "saeryeong_l", name: "새령 좌" },
+      { key: "kc_dodge", name: "강찬 회피" },
+      { key: "sr_dodge", name: "새령 회피" },
+      { key: "kangchan_cast", name: "시전 3/4", anims: ["*"] },
+      { key: "bandit_boss", name: "두목 산적" },
+      { key: "bandit_sword", name: "산적 검" },
+      { key: "bandit_axe", name: "산적 도끼" },
+      { key: "bandit_bow", name: "산적 활" },
+      { key: "gumiho", name: "구미호" },
+      { key: "dokkaebi", name: "도깨비" },
+      { key: "cheonyeo", name: "처녀귀신" },
+      { key: "mangja", name: "망자" },
+      { key: "imugi", name: "이무기" },
+      { key: "geoshin", name: "거신" },
+      { key: "sanshin_tiger", name: "산신 호랑이" }
+    ];
+    const TUNE_ANIM_LABEL = {
+      "*": "전체", idle: "서기", walk: "걷기", run: "달리기", attack: "공격",
+      attack1: "공격1", attack2: "공격2", attack3: "공격3", attack4: "공격4",
+      kick: "발차기", sweep: "다리걸기", headbutt: "박치기", headbuttKick: "박치기발차기",
+      pinThrow: "비녀", backstab: "배후", counterStance: "반격", hurt: "피격", knockdown: "넘어짐",
+      special: "특수", dodge: "회피", castSeal: "주문", skill1: "스킬1", skill2: "스킬2",
+      jump_up: "점프↑", jump_apex: "점프정점", jump_down: "점프↓", jump_land: "점프착지",
+      jumpAttack_up: "점프공격↑", jumpAttack_apex: "점프공격정점", jumpAttack_down: "점프공격↓",
+      jumpKick_up: "점프발차기↑", jumpKick_hold: "발차기유지", jumpKick_low: "발차기내림",
+      jumpKick_land: "발차기착지", appear: "등장", gather: "모임", infuse: "깃들임", loop: "반복", arrow: "화살"
+    };
+    const v638Tune = { open: false, key: "kangchan", anim: "idle" };
+
+    function v638TuneAnims() {
+      const c = TUNE_CHARS.find((x) => x.key === v638Tune.key);
+      if (c && c.anims) return c.anims.slice();
+      const cfg = EMBEDDED_SPRITES[v638Tune.key];
+      const list = (cfg && cfg.anims) ? Object.keys(cfg.anims) : ["idle"];
+      return list.length ? list : ["idle"];
+    }
+    // 지금 고른 시트×동작이 표에 올라가 있는가(기본값과 다른가)
+    function v638TuneRaw(key, anim) {
+      const row = CHAR_SPRITE_TUNE[key];
+      return (row && row[anim]) ? row[anim] : null;
+    }
+    function v638TuneChip(label, active, dirty) {
+      return "<button type=\"button\" class=\"tp-chip" + (active ? " active" : "") +
+        (dirty ? " dirty" : "") + "\">" + label + "</button>";
+    }
+    function v638TuneBuild() {
+      const charsEl = v39El("tp-chars"), animsEl = v39El("tp-anims");
+      if (!charsEl || !animsEl) return;
+      let html = "";
+      TUNE_CHARS.forEach((c) => {
+        const dirty = !!CHAR_SPRITE_TUNE[c.key];
+        html += v638TuneChip(c.name, c.key === v638Tune.key, dirty).replace("<button", "<button data-k=\"" + c.key + "\"");
+      });
+      charsEl.innerHTML = html;
+      const anims = v638TuneAnims();
+      if (anims.indexOf(v638Tune.anim) < 0) v638Tune.anim = anims[0];
+      let html2 = "";
+      anims.forEach((a) => {
+        html2 += v638TuneChip(TUNE_ANIM_LABEL[a] || a, a === v638Tune.anim, !!v638TuneRaw(v638Tune.key, a))
+          .replace("<button", "<button data-a=\"" + a + "\"");
+      });
+      animsEl.innerHTML = html2;
+    }
+    function v638TuneSync() {
+      v638TuneBuild();
+      const key = v638Tune.key, anim = v638Tune.anim;
+      const scEl = v39El("tp-scale"), ftEl = v39El("tp-foot"), flEl = v39El("tp-flip"), cntEl = v39El("tp-count");
+      const sc = charTuneScale(key, anim), ft = charTuneFoot(key, anim), fl = charTuneFlip(key, anim);
+      if (scEl) scEl.textContent = sc.toFixed(3);
+      if (ftEl) ftEl.textContent = (ft > 0 ? "+" : "") + ft;
+      if (flEl) {
+        flEl.textContent = "⇄ 반전 " + (fl ? "ON" : "OFF");
+        if (flEl.classList) flEl.classList.toggle("on", fl);
+      }
+      if (cntEl) {
+        let n = 0;
+        Object.keys(CHAR_SPRITE_TUNE).forEach((k) => { n += Object.keys(CHAR_SPRITE_TUNE[k]).length; });
+        cntEl.textContent = n ? n + "칸 조정" : "기본값";
+      }
+      // 고른 칩이 보이게 가로 스크롤만 맞춘다
+      const animsEl = v39El("tp-anims");
+      if (animsEl) {
+        const act = animsEl.querySelector(".tp-chip.active");
+        if (act && animsEl.scrollTo) animsEl.scrollTo({ left: Math.max(0, act.offsetLeft - 36), behavior: "smooth" });
+      }
+    }
+    function v638TuneSet(patch) {
+      const key = v638Tune.key, anim = v638Tune.anim;
+      if (!key || !anim) return null;
+      let row = CHAR_SPRITE_TUNE[key];
+      if (!row) { row = {}; CHAR_SPRITE_TUNE[key] = row; }
+      let e = row[anim];
+      if (!e) { e = { scale: 1, footY: 0, flipX: false }; row[anim] = e; }
+      const prevScale = e.scale;
+      if (patch.scale != null) {
+        const v = Math.round(Math.max(0.40, Math.min(2.20, Number(patch.scale) || 1)) * 1000) / 1000;
+        e.scale = v;
+      }
+      if (patch.footY != null) {
+        e.footY = Math.round(Math.max(-48, Math.min(48, Number(patch.footY) || 0)));
+      }
+      if (patch.flipX != null) e.flipX = !!patch.flipX;
+      // 기본값(1 · 0 · false)으로 돌아오면 줄을 지운다 — 복사할 JSON 이 깔끔해진다
+      if (e.scale === 1 && !e.footY && !e.flipX) delete row[anim];
+      if (!Object.keys(row).length) delete CHAR_SPRITE_TUNE[key];
+      if (prevScale !== e.scale) charTuneBust(key);    // 굽는 배율이 바뀌었으니 그 시트 캐시를 버린다
+      v638TuneSync();
+      return { key, anim, scale: charTuneScale(key, anim), footY: charTuneFoot(key, anim), flipX: charTuneFlip(key, anim) };
+    }
+    function v638TuneStep(field, dir) {
+      const key = v638Tune.key, anim = v638Tune.anim;
+      if (field === "scale") return v638TuneSet({ scale: +(charTuneScale(key, anim) + dir * 0.01).toFixed(3) });
+      return v638TuneSet({ footY: charTuneFoot(key, anim) + dir });
+    }
+    function v638TuneFlip() {
+      return v638TuneSet({ flipX: !charTuneFlip(v638Tune.key, v638Tune.anim) });
+    }
+    function v638TuneReset() {
+      const key = v638Tune.key, anim = v638Tune.anim;
+      const row = CHAR_SPRITE_TUNE[key];
+      if (!row) { v638TuneSync(); return null; }
+      const had = !!row[anim];
+      delete row[anim];
+      if (!Object.keys(row).length) delete CHAR_SPRITE_TUNE[key];
+      charTuneBust(key);
+      v638TuneSync();
+      v39Toast(had ? "↺ " + key + " · " + anim + " 초기화" : "이미 기본값입니다");
+      return { key, anim, had };
+    }
+    function v638TuneCopy() {
+      let txt = "{}";
+      try { txt = JSON.stringify(CHAR_SPRITE_TUNE, null, 2); } catch (_) { txt = "{}"; }
+      let n = 0;
+      Object.keys(CHAR_SPRITE_TUNE).forEach((k) => { n += Object.keys(CHAR_SPRITE_TUNE[k]).length; });
+      const done = () => v39Toast("📋 CHAR_SPRITE_TUNE 복사 완료 — " + n + "칸 조정");
+      const fail = () => {
+        const note = v39El("tp-note");
+        if (note) { note.textContent = txt; note.style.color = "#a7f3d0"; note.style.userSelect = "text"; }
+        v39Toast("복사 실패 — 패널 아래 JSON 을 길게 눌러 복사하세요");
+      };
+      try {
+        if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(done, fail);
+          return txt;
+        }
+      } catch (_) {}
+      // clipboard API 가 막힌 환경(구형 웹뷰) — 임시 textarea + execCommand
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = txt;
+        ta.style.position = "fixed"; ta.style.opacity = "0"; ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand && document.execCommand("copy");
+        document.body.removeChild(ta);
+        if (ok) { done(); return txt; }
+      } catch (_) {}
+      fail();
+      return txt;
+    }
+    function v638TuneOpen() {
+      if (!editorState.dev) return false;          // DEV 모드에서만 열린다
+      v638Tune.open = true;
+      if (document.body && document.body.classList) document.body.classList.add("tuning");
+      const p = v39El("tune-panel");
+      if (p) p.setAttribute("aria-hidden", "false");
+      // 지금 조종 중인 캐릭터로 맞춰 둔다
+      const act = (state && state.activeChar === "saeryeong") ? "saeryeong" : "kangchan";
+      v638Tune.key = act;
+      v638Tune.anim = v638TuneAnims()[0] || "idle";
+      v638TuneSync();
+      return true;
+    }
+    function v638TuneClose() {
+      v638Tune.open = false;
+      if (document.body && document.body.classList) document.body.classList.remove("tuning");
+      const p = v39El("tune-panel");
+      if (p) p.setAttribute("aria-hidden", "true");
+      return true;
+    }
+    function v638TuneWire() {
+      const on = (id, fn) => {
+        const b = v39El(id);
+        if (b) b.onclick = (e) => { if (e && e.preventDefault) e.preventDefault(); fn(); };
+      };
+      on("tp-close", () => v638TuneClose());
+      on("tp-scale-dn", () => v638TuneStep("scale", -1));
+      on("tp-scale-up", () => v638TuneStep("scale", 1));
+      on("tp-foot-dn", () => v638TuneStep("foot", -1));
+      on("tp-foot-up", () => v638TuneStep("foot", 1));
+      on("tp-flip", () => v638TuneFlip());
+      on("tp-reset", () => v638TuneReset());
+      on("tp-copy", () => v638TuneCopy());
+      const charsEl = v39El("tp-chars"), animsEl = v39El("tp-anims");
+      if (charsEl) {
+        charsEl.addEventListener("click", (e) => {
+          const t = e && e.target;
+          const k = t && t.getAttribute ? t.getAttribute("data-k") : null;
+          if (!k) return;
+          v638Tune.key = k;
+          v638Tune.anim = v638TuneAnims()[0] || "idle";
+          v638TuneSync();
+        });
+      }
+      if (animsEl) {
+        animsEl.addEventListener("click", (e) => {
+          const t = e && e.target;
+          const a = t && t.getAttribute ? t.getAttribute("data-a") : null;
+          if (!a) return;
+          v638Tune.anim = a;
+          v638TuneSync();
+        });
+      }
+      const tt = v39El("tune-toggle");
+      if (tt) tt.onclick = () => {
+        if (window.__menuPanel && window.__menuPanel.setOpen) window.__menuPanel.setOpen(false);
+        v638TuneOpen();
+      };
+      v638TuneSync();
+    }
+
     // [분리] 원래 ui.js 의 wireMenuPanel 끝에서 불렀다 — 지금은 정의가 있는 이 파일 끝에서 부른다.
     v39WireEditorUI();
+    v638TuneWire();            // [v63.8] 🎛️ DEV 튜닝 패널 배선

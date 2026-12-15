@@ -771,7 +771,7 @@
       fadeTime: 0.35, color: "#7dd3fc"
     };
     const yigi = { cd: 0, cast: 0, fly: 0, launched: false, swords: [], now: 0, sfxAt: -9, fading: false };
-    const YIGI_SPRITES = { sword: { src: "assets/sprites/yigi_sword.webp?v=63.7" } };
+    const YIGI_SPRITES = { sword: { src: "assets/sprites/yigi_sword.webp?v=63.8" } };
     const YIGI_CACHE = {};
     // [v58.6] 검 1자루(160×160) — 새 황금 용검을 가로로 눕혀 칼끝이 오른쪽(+x).
     //   알파 bbox (x, y)-(x+w, y+h) · 각도 0 이면 그대로 오른쪽을 향한다.
@@ -1162,9 +1162,12 @@
       const entry = spriteCache.kangchan_cast;
       if (!cfg || !entry || !entry.ready || !entry.img) return false;
       const fi = Math.max(0, Math.min(3, Math.floor(elapsed * 4.2)));
+      // [v63.8] 🎛️ 튜닝표(시전 시트는 전체 값 "*") — 발높이·좌우반전
+      const cFoot = charTuneFoot("kangchan_cast", "*");
+      const cFlip = charTuneFlip("kangchan_cast", "*");
       ctx.save();
-      ctx.translate(Math.round(x), Math.round(y - z));
-      ctx.scale(facing, 1);
+      ctx.translate(Math.round(x), Math.round(y - z + cFoot));
+      ctx.scale(facing * (cFlip ? -1 : 1), 1);
       ctx.imageSmoothingEnabled = true;
       // [v59.0] 주문 시트도 1.5배 — 몸집이 커져도 발끝 기준선은 그대로
       const set = charFrameSet("kangchan_cast", cfg, entry, HERO_S, heroScaleOf("kangchan_cast", cfg));   // [v61.2] 프레임별 배율

@@ -8,7 +8,7 @@
  * ========================================================================= */
 
 /* --- 이 파일이 선언하는 전역 (18개) ---
-   drawSpeechBubble, enemySpriteKey, enemyStandoff, enemyReach, enemySpriteScale, drawEnemySprite
+   drawSpeechBubble, enemySpriteKey, enemyStandoff, enemyReach, enemySpriteScale, enemyAnimPick, drawEnemySprite
    drawEnemyShots, charHeadTop, drawEnemy, fxSlashSheet, drawSlashCell, drawCrescentSlash
    drawSwordWave, drawHairpin, RENDER_POOL, RENDER_ORDER, RK_PROP, drawWalkBoundsDebug
    ------------------------------------ */
@@ -71,19 +71,24 @@
       if (e.kind && e.kind.startsWith("bandit_")) return 1.22;
       return 1.0;
     }
+    // [v63.8] 🎞️ 적의 지금 동작 — 그리기와 피통·머리위치·튜닝표가 **같은 값**을 보도록 한 곳에서 고른다.
+    function enemyAnimPick(e) {
+      if (e.knockdownTimer > 0) return { key: "knockdown", progress: 1 - Math.max(0, e.knockdownTimer) / 0.95 };
+      if (e.hurtTimer > 0) return { key: "hurt", progress: 1 - Math.max(0, e.hurtTimer) / (e.hurtMax || 0.22) };
+      if (e.specialTimer > 0) return { key: "special", progress: 1 - Math.max(0, e.specialTimer) / (e.specialMax || 0.9) };
+      if (e.attackTelegraph > 0) return { key: "attack", progress: 1 - Math.max(0, e.attackTelegraph) / (e.teleMax || (e.isRanged ? 0.55 : 0.46)) };
+      if (e.isMoving) return { key: "walk", progress: null };
+      return { key: "idle", progress: null };
+    }
 
-    function drawEnemySprite(e, bossMul, depth) {
+    function drawEnemySprite(e, bossMul, depth, pick) {
       const cfg = EMBEDDED_SPRITES[enemySpriteKey(e)];
       const entry = spriteCache[enemySpriteKey(e)];
       if (!cfg || !entry || !entry.ready || !entry.img) return false;
       const now = state.animTime;
-      let key = "idle";
-      let progress = null;
-      if (e.knockdownTimer > 0) { key = "knockdown"; progress = 1 - Math.max(0, e.knockdownTimer) / 0.95; }
-      else if (e.hurtTimer > 0) { key = "hurt"; progress = 1 - Math.max(0, e.hurtTimer) / (e.hurtMax || 0.22); }
-      else if (e.specialTimer > 0) { key = "special"; progress = 1 - Math.max(0, e.specialTimer) / (e.specialMax || 0.9); }
-      else if (e.attackTelegraph > 0) { key = "attack"; progress = 1 - Math.max(0, e.attackTelegraph) / (e.teleMax || (e.isRanged ? 0.55 : 0.46)); }
-      else if (e.isMoving) key = "walk";
+      const pk = pick || enemyAnimPick(e);
+      const key = pk.key;
+      const progress = pk.progress;
       const anim = cfg.anims[key] || cfg.anims.idle;
       let idx;
       if (progress === null || anim.indices.length === 1) {
@@ -99,7 +104,9 @@
       // [v59.0] 보스 배율 × 1.5배 — 굽는 배율과 그리는 배율을 한 값으로 맞춘다
       // [v63.3] 원근 눈금까지 굽는 배율에 넣는다 — 그릴 때 다시 줄이면 또 뭉개진다
       const edq = depthQuant(depth || 1);
-      const enemyScale = enemySpriteScale(e, cfg) * (bossMul || 1) * CHAR_S * edq;
+      // [v63.8] 🎛️ 튜닝표의 배율을 **굽는 값 안에** 한 번만 곱한다(그리기에서 또 곱하지 않는다)
+      const tuneSc = charTuneScale(enemySpriteKey(e), key);
+      const enemyScale = enemySpriteScale(e, cfg) * (bossMul || 1) * CHAR_S * tuneSc * edq;
       // [v63.3] 시트를 통째로 굽으면 눈금이 바뀔 때마다 수십 ms 멈춘다 → 그리는 프레임만 그 자리에서
       const set = charFrameSet(enemySpriteKey(e), cfg, entry, enemyScale, null, true, true);
       let baked = set.frames[frame];                       // [v32] 미리 구워 둔 프레임(알파 경계 크롭·1.5배)
@@ -174,17 +181,24 @@
       // [v59.0] 여기에 캐릭터 공통 1.5배를 합쳐 그림자·오라·피통 위치를 한 값으로 맞춘다
       const bossMul = (e.isBoss && !isGhoul) ? 1.55 : 1.0;
       const ed = zoneDepth(e.y);                     // [v62.1] 필드 Y축 원근
-      const scale = bossMul * CHAR_S * ed;
-      const sScale = Math.max(0.45, 1 - e.z / 240);
-      ctx.fillStyle = `rgba(0,0,0,${(0.45 * sScale).toFixed(2)})`;
-      ctx.beginPath(); ctx.ellipse(e.x, e.y, 24 * scale * sScale, 8 * scale * sScale, 0, 0, Math.PI * 2); ctx.fill();
+      // [v63.8] 화면에 실제로 찍히는 적 원근 = depthQuant(ed) × ed (굽기 눈금 × 그리기 변환).
+      //   그림 크기는 v63.7 그대로 두고, 그림자·피통 높이만 이 값(edz)에 맞춰 발끝·머리에 붙인다.
+      const edz = depthQuant(ed) * ed;
+      const scale = bossMul * CHAR_S * edz;
+      // [v63.8] 🎛️ 튜닝표 — 이번 프레임 동작의 발높이·좌우반전
+      const pick = enemyAnimPick(e);
+      const tuneKey = enemySpriteKey(e);
+      const tuneFoot = charTuneFoot(tuneKey, pick.key);
+      const tuneFlip = charTuneFlip(tuneKey, pick.key);
+      // [v63.8] 🕯️ 바닥 그림자 — 플레이어·NPC 와 같은 공통 타원. 원근·점프 높이에 반응
+      drawGroundShadow(e.x, e.y, 24 * scale, 8 * scale, e.z, 0.45);
 
       const spriteKind = !!eCfg;
       const walkBob = (!spriteKind && e.knockdownTimer <= 0 && e.hurtTimer <= 0 && e.stunTimer <= 0) ? Math.abs(Math.sin(state.animTime * 9 + e.x * 0.05)) * 3 : 0;
       const legSwing = (e.knockdownTimer <= 0 && e.hurtTimer <= 0) ? Math.sin(state.animTime * 9 + e.x * 0.05) * 6 : 0;
 
       ctx.save();
-      ctx.translate(e.x, ey - walkBob);
+      ctx.translate(e.x, ey - walkBob + tuneFoot);
       if (!spriteKind) {
         if (e.knockdownTimer > 0) ctx.rotate(e.facing > 0 ? Math.PI / 2.2 : -Math.PI / 2.2);
         else if (e.hurtTimer > 0) ctx.rotate(-e.facing * 0.16);
@@ -199,7 +213,11 @@
       }
       // [v45] mirror 시트(구미호)는 facing 과 한 번 더 곱해 방향을 맞춘다
       // [v59.0] 배율은 스프라이트 그리기 쪽에서 곱한다(베이크한 그림을 1:1 로 찍기 위해)
-      ctx.scale(e.facing * (eCfg && eCfg.mirror ? -1 : 1), 1);
+      // [v63.8] 튜닝표 flipX 도 같은 자리에서 XOR 로 합친다
+      ctx.scale(e.facing * (eCfg && eCfg.mirror ? -1 : 1) * (tuneFlip ? -1 : 1), 1);
+      // [v63.7 화면 보존] 적 그림에는 여기서 ed 가 한 번 더 걸린다 — 굽는 배율(enemyScale)에도
+      //   원근 눈금이 들어 있어 화면상 원근은 edz = depthQuant(ed) × ed 다. v63.8 은 이 그림 크기를
+      //   그대로 두고(특히 cave2 두목 계단 하강), 그림자·피통만 같은 edz 로 맞춰 정렬을 고쳤다.
       ctx.scale(ed, ed);                              // [v62.1] 뒤에 선 몹은 작게
 
       if (e.isBoss || e.isMidBoss) {   // [v63.1] 중간보스도 같은 보라 오라
@@ -209,7 +227,7 @@
         ctx.beginPath(); ctx.ellipse(0, -34 * CHAR_S, 28 * CHAR_S * pulse, 40 * CHAR_S * pulse, 0, 0, Math.PI * 2); ctx.stroke();
       }
 
-      const drewSprite = drawEnemySprite(e, bossMul, ed);
+      const drewSprite = drawEnemySprite(e, bossMul, ed, pick);
       if (!drewSprite) {
       ctx.scale(CHAR_S, CHAR_S);      // [v59.0] 시트가 없을 때의 도형 몹도 같은 몸집
       
@@ -262,17 +280,18 @@
 
       ctx.restore();
 
-      const bw = (e.isMidBoss ? 128 : e.isBoss ? 110 : 44) * ed;   // [v63.1] 중간보스는 조금 넓게
+      const bw = (e.isMidBoss ? 128 : e.isBoss ? 110 : 44) * edz;   // [v63.1] 중간보스는 조금 넓게
       // [v63.7] 👹 계단을 내려오는 동안에는 피통·이름표를 감춘다 — 마당에 서면 나타난다
       const barHidden = !!(e.introDescent && e.introDescent.phase !== "done");
       const spriteCfg = eCfg;
       // [v59.0] 커진 몸집 위로 피통·이름표가 올라간다
-      const spScale = (spriteCfg ? enemySpriteScale(e, spriteCfg) * bossMul * CHAR_S : CHAR_S) * ed;
+      // [v63.8] 🎛️ 튜닝 배율까지 같은 값으로 — 피통이 머리 위에 정확히 온다
+      const spScale = (spriteCfg ? enemySpriteScale(e, spriteCfg) * bossMul * CHAR_S * charTuneScale(tuneKey, pick.key) : CHAR_S) * edz;
       const barY = (e.isBoss && !isGhoul)
-        ? ey - Math.round(118 * CHAR_S * ed)
+        ? ey - Math.round(118 * CHAR_S * edz)
         : ey - (spriteCfg
           ? Math.round(charHeadTop(enemySpriteKey(e), e.__drawnFrame || 0, spriteCfg, spScale)) + Math.round(9 * ed)
-          : Math.round(78 * CHAR_S * ed));
+          : Math.round(78 * CHAR_S * edz));
       if (!barHidden) {
         ctx.fillStyle = "rgba(0,0,0,0.65)"; ctx.fillRect(e.x - bw / 2, barY, bw, 6);
         ctx.fillStyle = (e.isBoss || e.isMidBoss) ? "#c084fc" : "#ef4444"; ctx.fillRect(e.x - bw / 2, barY, bw * Math.max(0, e.hp / e.maxHp), 6);

@@ -2,12 +2,46 @@
 
 > 이 문서는 피클·제미나이·챗GPT 등 **여러 AI와 사람이 같은 저장소를 함께 고칠 때 지키는 공용 규칙**이다.
 > 코드를 고치기 전에 이 문서를 끝까지 읽고, 고친 뒤에는 아래 「검수 체크리스트」를 그대로 밟는다.
-> 기준 판: **`[v63.7]`**(2026-12-15). v63.6 위에 **산적 소굴 1024×576 고정 보스방 · 두목 계단 하강 연출**을
-> 얹은 판이다 (기능·조작·저장 형식 변화 없음). 바뀐 것은 아래 「v63.7 변경 요약」 참고.
+> 기준 판: **`[v63.8]`**(2026-12-15). v63.7 위에 **발바닥 중앙 앵커·공통 바닥 그림자·스프라이트 튜닝표(DEV 패널)·3/4 시전 컷인**을
+> 얹은 판이다 (기능·조작·저장 형식 변화 없음). 바뀐 것은 아래 「v63.8 변경 요약」 참고.
 
 ---
 
-## 0-1. v63.7 변경 요약 (2026-12-15)
+## 0-1. v63.8 변경 요약 (2026-12-15)
+
+**그림이 서는 자리(발바닥)와 그림자, 그리고 배율을 만질 수 있는 손잡이**를 정리한 판.
+게임 규칙·좌표·저장 형식은 손대지 않았고, v63.7 화면(특히 산적 소굴 두목 하강)은 그대로 보존했다.
+
+| 항목 | v63.7 | v63.8 |
+|---|---|---|
+| 바닥 그림자 | 플레이어·적·NPC가 **제각각** (알파 0.45/0.45/0.42 · 반지름 규칙도 다름) | **`drawGroundShadow` 하나** — 옅게 번지는 바깥 타원 + 진한 중심 타원 2겹. NPC·플레이어·적 공통 |
+| 그림자의 점프 반응 | `max(0.45, 1 - z/260)` 로 크기·진하기 동시 감소(계수 제각각) | z 260 에서 **크기 45% · 진하기 45%** 로 통일 |
+| 그림자의 원근 | 플레이어=1회 · 적=1회(그림은 2회) → 어긋남 | **그려지는 그림 크기와 같은 값(edz)** 으로 그림자·HP 바를 맞춤 |
+| 적 HP 바 높이 | 굽기 눈금만 반영 · 뒤에 선 적은 바가 머리보다 위에 떠 있음 | **실제 화면 원근(edz = depthQuant(ed)×ed)** 로 머리 위에 정확히 |
+| 배율 손잡이 | `HERO_ANIM_SCALE`(동작별)·`HERO_FRAME_SCALE`(프레임 굽기)·`enemySpriteScale` 세 곳에 흩어짐 | 그 위에 **`CHAR_SPRITE_TUNE`(시트×동작 `{scale, footY, flipX}`)** 한 겹. scale 은 **굽는 값 안에서 한 번만** 곱한다 |
+| 튜닝 도구 | 없음 | **DEV 🎛️ 스프라이트 튜닝 패널** — 시트/동작 선택 · 배율 ±1% · 발높이 ±1px · 좌우반전 · JSON 복사 |
+| 3/4 시전 시트(`kangchan_cast`) | 이기어검 시전 1초 동안 옆모습 전투 컷 사이에 그대로 섞임 | **어두워지는 컷인**(가장자리 비네트)으로 격리 — `.18s` 페이드 인 · 마지막 `.28s` 페이드 아웃 |
+| 시전 시트 튜닝 | — | `kangchan_cast` 는 4컷이 idle·castSeal·skill1·skill2 에 겹쳐 있어 **시트 전체 값(`"*"`)** 으로 튜닝 |
+| 프레임 감사 | — | 전 시트 26종을 실제 픽셀로 점검(빈칸/어두움/각도). **깨진 프레임 0건** — 목록과 판정은 아래 참고 |
+| 배지·쿼리 | `[v63.7]` · `?v=63.7` | `[v63.8]` · `?v=63.8` |
+
+### 프레임 감사 결과 (2026-12-15, 26시트 전 컷)
+
+`assets/sprites/*` 의 모든 컷을 1.4배 아틀라스 rect 그대로 잘라 픽셀 통계(알파 경계·평균 밝기·어두운 픽셀 비율)와
+게임 크기(2.06배) 렌더로 눈으로 확인했다.
+
+| 시트 | 컷 | 판정 | 조치 |
+|---|---|---|---|
+| `kangchan` | 42·43·48·49·50·51·58·64 (공격·피격) | 칼날 궤적의 분홍~금색 그라디언트 — **의도된 잔광**(검은 옷과 대비가 세 1배 화면에서만 튀어 보임) | 그대로 |
+| `kangchan_cast` | 0~3 | 정면 3/4 각도 — 옆모습 전투 컷과 **각도가 다름** | 컷인으로 격리 |
+| `kc_dodge` | 3 | 설계상 '그림자 돌진' 검은 실루엣 (평균 밝기 33 · 다른 컷 50) | 그대로 |
+| `bandit_axe` | 10·11·13·14 | 짧은 자루 도끼 — 자루가 머리·몸 뒤로 가려져 1배에서는 떨어진 것처럼 보임 | 그대로 |
+| `geoshin`·`cheonyeo`·`mangja`·`imugi`·`dokkaebi` | 특수 3~4번째 컷 | 몸 없이 이펙트만 있는 **연출 컷** | 그대로 |
+| `gumiho`·`bandit_*` | 전 컷 | 발끝이 기준선보다 **+3~+5px 아래**(시트 단위 고정 오차) | 수치만 기록 — 패널로 미세조정 가능(기본값은 v63.7 그대로) |
+
+---
+
+## 0-2. v63.7 변경 요약 (2026-12-15)
 
 전라도 산적 소굴(중간보스방, `cave2`)만 **1024×576 한 화면 고정 방**으로 다시 짓고, 두목 산적이 계단 위에서
 작게 대기하다가 암전·대화가 끝난 뒤 계단을 걸어 내려오며 원근으로 커지는 연출을 넣은 판.
@@ -29,7 +63,7 @@
 
 ---
 
-## 0-2. v63.6 변경 요약 (2026-12-15)
+## 0-3. v63.6 변경 요약 (2026-12-15)
 
 사용자 지적 3건(동굴에 하늘·달이 보임 / 막 넘어갈 때 배경이 팝 하고 등장 / 첫 로딩이 무김)을 한 판에 고친 판.
 게임 규칙·좌표·저장 형식은 손대지 않았다.
@@ -52,7 +86,7 @@
 
 ---
 
-## 0-3. 이전 판(v63.5) 변경 요약 (2026-12-15)
+## 0-4. 이전 판(v63.5) 변경 요약 (2026-12-15)
 
 첫 번째 안전 정리 — 그림을 미리 다 받아 두던 것을 '그 구역에 들어설 때'로 미루고, 파노라마가 이미 덮는
 지면·원경 채우기를 건너뛴 판. 게임 규칙·좌표·저장은 손대지 않았다.
@@ -75,14 +109,14 @@
 
 이 저장소는 **ES 모듈이 아니다.**  빌드 도구도 없다.
 
-- `index.html` 이 `<script src="js/….js?v=63.7"></script>` 를 **위에서 아래 순서대로** 불러온다.
+- `index.html` 이 `<script src="js/….js?v=63.8"></script>` 를 **위에서 아래 순서대로** 불러온다.
 - 각 파일은 **클래식 스크립트**(classic script)이므로, 파일 안에서 `function`·`const`·`let`·`var` 로 선언한 것은
   **전부 전역 스코프(전역 렉시컬 환경 + window)** 를 공유한다. 다른 js 파일에서 그대로 이름만 쓰면 된다.
 - 따라서 **`import` / `export` / `type="module"` 을 절대 쓰지 않는다.**  쓰는 순간 전역 공유가 깨져 게임이 죽는다.
 - `export`·`import`·`require`·번들러(webpack·vite·esbuild)·트랜스파일러·프레임워크(React·Vue·PixiJS 등) **도입 금지**.
   기술 스택은 **순수 HTML5 Canvas 2D + Vanilla JS** 로 고정한다.
 - 새 파일을 추가할 때는 ① `js/` 에 파일을 만들고 ② `index.html` 의 스크립트 목록에서 **의존 순서에 맞는 자리**에
-  `<script src="js/새파일.js?v=63.7"></script>` 를 넣는다. ③ 그 파일의 전역 이름이 다른 파일과 겹치면 안 된다.
+  `<script src="js/새파일.js?v=63.8"></script>` 를 넣는다. ③ 그 파일의 전역 이름이 다른 파일과 겹치면 안 된다.
 - **파일 간 함수 호이스팅은 없다.** 원본 단일 HTML에서는 뒤에 정의된 함수를 앞에서 불러도 됐지만,
   파일이 나뉜 지금은 **로드 시점에 즉시 실행되는 코드**가 뒤 파일의 함수를 부르면 `ReferenceError` 가 난다.
   (그래서 아래 3곳은 원본과 호출 위치를 옮겨 두었다 — `js/assets.js` 의 `preloadSpriteSet`,
@@ -101,7 +135,7 @@ chokgwi-yeon/
 └─ SPEC.md             이 문서
 ```
 
-- 에셋 경로는 **모두 `assets/…` 상대경로**이며, 뒤에 캐시 무효화용 `?v=63.7` 가 붙는다.
+- 에셋 경로는 **모두 `assets/…` 상대경로**이며, 뒤에 캐시 무효화용 `?v=63.8` 가 붙는다.
 - `css/style.css` 안의 `url()` 은 CSS 파일 위치 기준이므로 **`../assets/…`** 로 적는다.
 - 파일 이름은 **소문자·스네이크_case**로 통일한다. 대소문자를 틀리면 GitHub Pages(Linux)에서 404 가 난다
   — 윈도우에서는 열리던 파일이 배포 후 깨지는 가장 흔한 원인이다.
@@ -172,7 +206,7 @@ chokgwi-yeon/
 
 ### `js/core.js` — 캔버스/2D 문맥·전역 상태(state·player)·전투 속도 상수
 
-전역 57개: `CHAR_S`, `HERO_MUL`, `HERO_S`, `HERO_ANIM_SCALE`, `ATK_ANIMS`, `heroAnimScale`, `HERO_SHEETS`, `HERO_FRAME_SCALE`, `heroFrameScale`, `heroScaleOf`, `DEPTH_Q`, `depthQuant`, `warmDepthQ`, `HIT_S`, `FX_S`, `canvas`, `ctx`, `state`, `player`, `enemies`, `drops`, `projectiles`, `enemyShots`, `effects`, `props`, `npcs`, `portals`, `CHARGE_THRESHOLD`, `CHARGE_RADIUS`, `CHARGE_CRESCENT_VX`, `CHARGE_CRESCENT_LIFE`, `SPEED_SCALE_V36`, `s36`, `ATTACK_CANCEL_PROGRESS`, `COMBO_BUFFER`, `COMBO_HOLD`, `PLAYER_HIT_PROGRESS`, `ENEMY_TELE_MELEE`, `ENEMY_TELE_RANGED`, `ENEMY_SPECIAL_WINDUP`, `ENEMY_CD_ATTACK`, `HITSTOP_LIGHT`, `HITSTOP_HEAVY`, `PLAYER_WALK_SCALE`, `ENEMY_MOVE_SCALE`, `RUN_MULT`, `RUN_ANIM_MUL`, `RUN_TAP_WINDOW`, `JOY_RUN_PUSH`, `JOY_DEADZONE`, `CMD_WINDOW`, `CMD_ART_CD`, `PARRY_WINDOW`, `PARRY_INVULN`, `PARRY_RADIUS`, `GRAD_CACHE`, `cachedGrad`
+전역 64개: `CHAR_S`, `HERO_MUL`, `HERO_S`, `HERO_ANIM_SCALE`, `ATK_ANIMS`, `heroAnimScale`, `HERO_SHEETS`, `HERO_FRAME_SCALE`, `heroFrameScale`, `heroScaleOf`, `CHAR_SPRITE_TUNE`, `CHAR_TUNE_IDLE`, `charTuneRow`, `charTuneScale`, `charTuneFoot`, `charTuneFlip`, `tuneKeyOf`, `DEPTH_Q`, `depthQuant`, `warmDepthQ`, `HIT_S`, `FX_S`, `canvas`, `ctx`, `state`, `player`, `enemies`, `drops`, `projectiles`, `enemyShots`, `effects`, `props`, `npcs`, `portals`, `CHARGE_THRESHOLD`, `CHARGE_RADIUS`, `CHARGE_CRESCENT_VX`, `CHARGE_CRESCENT_LIFE`, `SPEED_SCALE_V36`, `s36`, `ATTACK_CANCEL_PROGRESS`, `COMBO_BUFFER`, `COMBO_HOLD`, `PLAYER_HIT_PROGRESS`, `ENEMY_TELE_MELEE`, `ENEMY_TELE_RANGED`, `ENEMY_SPECIAL_WINDUP`, `ENEMY_CD_ATTACK`, `HITSTOP_LIGHT`, `HITSTOP_HEAVY`, `PLAYER_WALK_SCALE`, `ENEMY_MOVE_SCALE`, `RUN_MULT`, `RUN_ANIM_MUL`, `RUN_TAP_WINDOW`, `JOY_RUN_PUSH`, `JOY_DEADZONE`, `CMD_WINDOW`, `CMD_ART_CD`, `PARRY_WINDOW`, `PARRY_INVULN`, `PARRY_RADIUS`, `GRAD_CACHE`, `cachedGrad`
 
 ### `js/dialogue.js` — 대화창 큐·초상화 아틀라스(62종)·말풍선 배지
 
@@ -180,7 +214,7 @@ chokgwi-yeon/
 
 ### `js/npc.js` — NPC 초상화 배정·마을 주민·필드 주민·구출·필드 이벤트·그림자 전령
 
-전역 90개: `DO_CHIEF_PORTRAIT`, `DO_BOSS_PORTRAIT`, `BOSS_INTRO_LINES`, `SHADOW_BOSS_PORTRAIT`, `ELDER_POOL`, `GIVER_KEYWORDS`, `giverPortrait`, `TOWN_FACE_POOLS`, `TOWN_FACE_ROT`, `townPortraits`, `fieldEnemyPortrait`, `RESCUE_PORTRAIT`, `FALLEN_PORTRAIT`, `ENVOY_ATLAS_URI`, `ENVOY_FRAMES`, `envoyAtlasImg`, `envoyAtlasReady`, `envoyIdxFor`, `drawNpcGroundShadow`, `drawEnvoyNpc`, `RESIDENT_ATLAS_URI`, `RESIDENT_ATLAS_W`, `RESIDENT_ATLAS_H`, `RESIDENT_FRAMES`, `residentAtlasImg`, `residentAtlasReady`, `residentMeasured`, `resMeasureFrames`, `FALLEN_ATLAS_URI`, `FALLEN_ATLAS_W`, `FALLEN_ATLAS_H`, `FALLEN_FRAMES`, `fallenAtlasImg`, `fallenAtlasReady`, `fallenMeasured`, `fallenMeasureFrames`, `RESCUE_SPRITE`, `FALLEN_SPRITE`, `FALLEN_SPRITE_POOL`, `fallenIdxFor`, `fallenFrameOf`, `drawFallenSprite`, `residentFrameOf`, `drawResidentSprite`, `drawSpeechBubble`, `drawResidentPlate`, `FIELD_FOLK`, `fieldPersonRank`, `enforceSingleFieldNpc`, `addFieldFolk`, `talkToFieldFolk`, `RESCUE_ORDER`, `RESCUE_PERSONAS`, `FIXED_RESCUE_DO`, `FIXED_RESCUE_STAGE`, `rescuePersonaFor`, `rescuePersonaByKey`, `FALLEN_PERSONAS`, `GHOST_EGG`, `addGhostEggNpc`, `handleLostLadyEgg`, `FIELD_EVENTS`, `FIELD_EVENT_KEYS`, `addFieldEventNpcs`, `spawnEventMob`, `pendingEventTalk`, `queueEventTalk`, `tickEventTalk`, `handleFieldEvent`, `rescueRewardText`, `giveRescueReward`, `PORTRAIT_BY_NAME`, `portraitKeyFor`, `npcPortraitById`, `PORTRAIT_URIS`, `portraitWrapEl`, `portraitImgEl`, `portraitCanvas`, `pCtx`, `dialogueNpcEl`, `drawDialoguePortrait`, `showNextDialogueLine`, `handleQuestNpcInteract`, `AMBIENT_LINES`, `talkToAmbient`, `fallenPersonasFor`, `addFallenVillagers`, `handleFallenRandom`, `SHADOW_MIDBOSS_SPRITE`, `handleMessengerInteract`
+전역 91개: `DO_CHIEF_PORTRAIT`, `DO_BOSS_PORTRAIT`, `BOSS_INTRO_LINES`, `SHADOW_BOSS_PORTRAIT`, `ELDER_POOL`, `GIVER_KEYWORDS`, `giverPortrait`, `TOWN_FACE_POOLS`, `TOWN_FACE_ROT`, `townPortraits`, `fieldEnemyPortrait`, `RESCUE_PORTRAIT`, `FALLEN_PORTRAIT`, `ENVOY_ATLAS_URI`, `ENVOY_FRAMES`, `envoyAtlasImg`, `envoyAtlasReady`, `envoyIdxFor`, `drawNpcGroundShadow`, `drawGroundShadow`, `drawEnvoyNpc`, `RESIDENT_ATLAS_URI`, `RESIDENT_ATLAS_W`, `RESIDENT_ATLAS_H`, `RESIDENT_FRAMES`, `residentAtlasImg`, `residentAtlasReady`, `residentMeasured`, `resMeasureFrames`, `FALLEN_ATLAS_URI`, `FALLEN_ATLAS_W`, `FALLEN_ATLAS_H`, `FALLEN_FRAMES`, `fallenAtlasImg`, `fallenAtlasReady`, `fallenMeasured`, `fallenMeasureFrames`, `RESCUE_SPRITE`, `FALLEN_SPRITE`, `FALLEN_SPRITE_POOL`, `fallenIdxFor`, `fallenFrameOf`, `drawFallenSprite`, `residentFrameOf`, `drawResidentSprite`, `drawSpeechBubble`, `drawResidentPlate`, `FIELD_FOLK`, `fieldPersonRank`, `enforceSingleFieldNpc`, `addFieldFolk`, `talkToFieldFolk`, `RESCUE_ORDER`, `RESCUE_PERSONAS`, `FIXED_RESCUE_DO`, `FIXED_RESCUE_STAGE`, `rescuePersonaFor`, `rescuePersonaByKey`, `FALLEN_PERSONAS`, `GHOST_EGG`, `addGhostEggNpc`, `handleLostLadyEgg`, `FIELD_EVENTS`, `FIELD_EVENT_KEYS`, `addFieldEventNpcs`, `spawnEventMob`, `pendingEventTalk`, `queueEventTalk`, `tickEventTalk`, `handleFieldEvent`, `rescueRewardText`, `giveRescueReward`, `PORTRAIT_BY_NAME`, `portraitKeyFor`, `npcPortraitById`, `PORTRAIT_URIS`, `portraitWrapEl`, `portraitImgEl`, `portraitCanvas`, `pCtx`, `dialogueNpcEl`, `drawDialoguePortrait`, `showNextDialogueLine`, `handleQuestNpcInteract`, `AMBIENT_LINES`, `talkToAmbient`, `fallenPersonasFor`, `addFallenVillagers`, `handleFallenRandom`, `SHADOW_MIDBOSS_SPRITE`, `handleMessengerInteract`
 
 ### `js/gear.js` — 장비 인벤토리·등급·강화·판매·장비 토스트
 
@@ -244,15 +278,15 @@ chokgwi-yeon/
 
 ### `js/sprites.js` — 고화질(Lanczos) 프레임 굽기·캐릭터 시트 캐시·프레임 그리기
 
-전역 32개: `CHAR_FRAME_CACHE`, `CHAR_BBOX_CACHE`, `charFrameBoxes`, `HQ_A`, `hqKernel`, `hqWeights`, `HQ_WCACHE`, `__hqTmpBuf`, `hqWeightsCached`, `hqResampleInto`, `__hqTmp`, `drawHQFrame`, `BAKE_HQ`, `CHAR_SHARP_AMOUNT`, `sharpenBakedFrame`, `bakeCharFrame`, `CHAR_SET_LRU`, `CHAR_SET_PER_SHEET`, `CHAR_SET_MAX_HERO`, `CHAR_SET_MAX_FOLK`, `CHAR_SET_MAX_TOTAL`, `charSetDrop`, `charSetCap`, `charSetKeep`, `charSetTouch`, `charFrameSet`, `charBakeFill`, `drawCharSheetFrame`, `CHAR_BAKE_QUEUE`, `charBakeTimer`, `charBakeWarm`, `drawSpriteFrameAt`
+전역 33개: `CHAR_FRAME_CACHE`, `CHAR_BBOX_CACHE`, `charFrameBoxes`, `HQ_A`, `hqKernel`, `hqWeights`, `HQ_WCACHE`, `__hqTmpBuf`, `hqWeightsCached`, `hqResampleInto`, `__hqTmp`, `drawHQFrame`, `BAKE_HQ`, `CHAR_SHARP_AMOUNT`, `sharpenBakedFrame`, `bakeCharFrame`, `CHAR_SET_LRU`, `CHAR_SET_PER_SHEET`, `CHAR_SET_MAX_HERO`, `CHAR_SET_MAX_FOLK`, `CHAR_SET_MAX_TOTAL`, `charSetDrop`, `charSetCap`, `charSetKeep`, `charSetTouch`, `charFrameSet`, `charBakeFill`, `drawCharSheetFrame`, `CHAR_BAKE_QUEUE`, `charBakeTimer`, `charBakeWarm`, `drawSpriteFrameAt`, `charTuneBust`
 
 ### `js/render-player.js` — 원근(depth)·회피 잔상·플레이어 그리기
 
-전역 16개: `townDepth`, `FIELD_DEPTH_TOP`, `FIELD_DEPTH_BOTTOM`, `FIELD_DEPTH_MIN`, `FIELD_DEPTH_MAX`, `FIELD_DEPTH_JEONLA_V`, `FIELD_DEPTH_JEONLA_KNEE`, `FIELD_DEPTH_JEONLA_V2`, `FIELD_DEPTH_JEONLA_KNEE2`, `fieldDepth`, `zoneDepth`, `dodgeFrameIdx`, `DODGE_GHOST_CACHE`, `dodgeGhostFrame`, `drawDodgeGhost`, `drawPlayer`
+전역 17개: `townDepth`, `FIELD_DEPTH_TOP`, `FIELD_DEPTH_BOTTOM`, `FIELD_DEPTH_MIN`, `FIELD_DEPTH_MAX`, `FIELD_DEPTH_JEONLA_V`, `FIELD_DEPTH_JEONLA_KNEE`, `FIELD_DEPTH_JEONLA_V2`, `FIELD_DEPTH_JEONLA_KNEE2`, `fieldDepth`, `zoneDepth`, `dodgeFrameIdx`, `DODGE_GHOST_CACHE`, `dodgeGhostFrame`, `drawDodgeGhost`, `drawCastCutinShade`, `drawPlayer`
 
 ### `js/render-enemy.js` — 적 스프라이트 그리기·적 탄막·검기/베기 이펙트
 
-전역 18개: `drawSpeechBubble`, `enemySpriteKey`, `enemyStandoff`, `enemyReach`, `enemySpriteScale`, `drawEnemySprite`, `drawEnemyShots`, `charHeadTop`, `drawEnemy`, `fxSlashSheet`, `drawSlashCell`, `drawCrescentSlash`, `drawSwordWave`, `drawHairpin`, `RENDER_POOL`, `RENDER_ORDER`, `RK_PROP`, `drawWalkBoundsDebug`
+전역 19개: `drawSpeechBubble`, `enemySpriteKey`, `enemyStandoff`, `enemyReach`, `enemySpriteScale`, `enemyAnimPick`, `drawEnemySprite`, `drawEnemyShots`, `charHeadTop`, `drawEnemy`, `fxSlashSheet`, `drawSlashCell`, `drawCrescentSlash`, `drawSwordWave`, `drawHairpin`, `RENDER_POOL`, `RENDER_ORDER`, `RK_PROP`, `drawWalkBoundsDebug`
 
 ### `js/draw.js` — 한 프레임 렌더 순서(draw) — 배경→구조물→캐릭터→HUD
 
@@ -264,7 +298,10 @@ chokgwi-yeon/
 
 ### `js/editor.js` — DEV 맵 에디터 (상태·조이스틱 + 팔레트·배치·내보내기) — 아래 NOTE 참조
 
-전역 95개: `edJoy`, `ED_JOY_R`, `edJoyEl`, `edJoySyncMode`, `edJoySetMode`, `edJoyTrack`, `edJoyRelease`, `v58EditorTick`, `v58WireEditorJoy`, `customMaps`, `zoneCustom`, `zoneHideDefaults`, `v39Seq`, `editorState`, `TILE_TW`, `PROP_CW`, `TILE_PROP_KEYS`, `TOTEM_KEYS`, `TOTEM_FW`, `CUSTOM_MAPS_KEY`, `V39_CATS`, `V39_LAYER_NAME`, `V39_LAYER_ORDER`, `V39_BUILDING_ITEMS`, `V39_FLOOR_CATS`, `V39_FLOOR_KEYS`, `v39IsFloorKey`, `v39IsFloorDef`, `v39DefaultLayer`, `v39SortY`, `v39ExportText`, `v39ToastTimer`, `v39Def`, `currentZoneKey`, `v39NormZone`, `v39ZoneEntry`, `loadCustomMaps`, `saveCustomMaps`, `refreshZoneCustom`, `drawV39Prop`, `v39Z`, `decorFloor`, `decorSeed`, `decorRand`, `isMountainField`, `DECOR_KEEP_OUT`, `decorBlocked`, `decorTry`, `buildZoneDecor`, `decorBelt`, `DECOR_BELT_H`, `drawDecorSprite`, `bakeDecorBelt`, `drawDecorItem`, `drawDecorBelt`, `drawDecorLayer`, `drawCustomMapLayer`, `v39ClampCam`, `v39HitAt`, `v39Snapshot`, `v39Place`, `v39Delete`, `v39Duplicate`, `v39Undo`, `v39Scale`, `v39CycleLayer`, `v39Order`, `v46RotOf`, `v46FlipOf`, `v39Rotate`, `v39FlipToggle`, `v39SnapXY`, `openEditor`, `closeEditor`, `v39WorldPoint`, `v39PointerDown`, `v39PointerMove`, `v39PointerUp`, `drawEditorOverlay`, `drawEditorSelection`, `v39El`, `v39Toast`, `v39SyncZoneLabel`, `v39SyncHideBtn`, `v39SetHideDefaults`, `v39ToggleHideDefaults`, `v39SyncEditRow`, `v39Chip`, `v39BuildPalette`, `v39Export`, `v39CopyExport`, `v39Reset`, `v39TapBadge`, `v39UnlockDev`, `v39WireEditorUI`
+전역 111개: `edJoy`, `ED_JOY_R`, `edJoyEl`, `edJoySyncMode`, `edJoySetMode`, `edJoyTrack`, `edJoyRelease`, `v58EditorTick`, `v58WireEditorJoy`, `customMaps`, `zoneCustom`, `zoneHideDefaults`, `v39Seq`, `editorState`, `TILE_TW`, `PROP_CW`, `TILE_PROP_KEYS`, `TOTEM_KEYS`, `TOTEM_FW`, `CUSTOM_MAPS_KEY`, `V39_CATS`, `V39_LAYER_NAME`, `V39_LAYER_ORDER`, `V39_BUILDING_ITEMS`, `V39_FLOOR_CATS`, `V39_FLOOR_KEYS`, `v39IsFloorKey`, `v39IsFloorDef`, `v39DefaultLayer`, `v39SortY`, `v39ExportText`, `v39ToastTimer`, `v39Def`, `currentZoneKey`, `v39NormZone`, `v39ZoneEntry`, `loadCustomMaps`, `saveCustomMaps`, `refreshZoneCustom`, `drawV39Prop`, `v39Z`, `decorFloor`, `decorSeed`, `decorRand`, `isMountainField`, `DECOR_KEEP_OUT`, `decorBlocked`, `decorTry`, `buildZoneDecor`, `decorBelt`, `DECOR_BELT_H`, `drawDecorSprite`, `bakeDecorBelt`, `drawDecorItem`, `drawDecorBelt`, `drawDecorLayer`, `drawCustomMapLayer`, `v39ClampCam`, `v39HitAt`, `v39Snapshot`, `v39Place`, `v39Delete`, `v39Duplicate`, `v39Undo`, `v39Scale`, `v39CycleLayer`, `v39Order`, `v46RotOf`, `v46FlipOf`, `v39Rotate`, `v39FlipToggle`, `v39SnapXY`, `openEditor`, `closeEditor`, `v39WorldPoint`, `v39PointerDown`, `v39PointerMove`, `v39PointerUp`, `drawEditorOverlay`, `drawEditorSelection`, `v39El`, `v39Toast`, `v39SyncZoneLabel`, `v39SyncHideBtn`, `v39SetHideDefaults`, `v39ToggleHideDefaults`, `v39SyncEditRow`, `v39Chip`, `v39BuildPalette`, `v39Export`, `v39CopyExport`, `v39Reset`, `v39TapBadge`, `v39UnlockDev`, `v39WireEditorUI`,
+`TUNE_CHARS`, `TUNE_ANIM_LABEL`, `v638Tune`, `v638TuneAnims`, `v638TuneRaw`, `v638TuneChip`, `v638TuneBuild`,
+`v638TuneSync`, `v638TuneSet`, `v638TuneStep`, `v638TuneFlip`, `v638TuneReset`, `v638TuneCopy`, `v638TuneOpen`,
+`v638TuneClose`, `v638TuneWire`
 
 ### `js/main.js` — 게임 루프·커스텀맵 로드·에디터 배선·첫 프레임 시작
 
@@ -276,6 +313,16 @@ chokgwi-yeon/
 
 - **`x, y` 는 언제나 「캐릭터/오브젝트의 발바닥 중앙」** 이다. 그림 상단 좌표가 아니다.
   그래서 모든 스프라이트는 발바닥이 기준선에 오도록 사전에 구워(`bakeCharFrame`) 그린다.
+- **[v63.8] 발바닥·그림자·배율을 만질 때 지킬 세 줄**
+  - 바닥 그림자는 **`drawGroundShadow(x, y, rx, ry, z, alpha, dy)` 하나만** 쓴다. 새 그림자를 직접 그리지 않는다.
+    반지름(rx·ry)은 부르는 쪽이 캐릭터 크기×원근으로 넘기고, 점프 높이 `z` 반응(크기·진하기 45%까지)은 함수 안에 있다.
+  - **적 그림자는 v63.7 그대로** — 굽는 배율에 원근 눈금이 들어가고 그리기에서 `ctx.scale(ed, ed)` 가 한 번 더 걸려
+    화면상 원근은 `edz = depthQuant(ed) × ed` 다. 그림자·HP 바만 이 `edz` 를 쓴다. `ctx.scale(ed)` 를 지우면
+    산적 소굴 두목의 계단 위 크기(0.52)가 두 배로 커져 v63.7 연출이 깨진다.
+  - 배율은 **`CHAR_SPRITE_TUNE[시트][동작] = { scale, footY, flipX }`** 로만 만진다.
+    `scale` 은 `heroFrameScale`/`enemySpriteScale` 안에서 **한 번만** 곱하고(그리기에서 또 곱하면 이중 리샘플로 뿌옇게 된다),
+    `footY`·`flipX` 는 그리기 변환에서만 적용한다. 표를 바꾸면 `charTuneBust(시트키)` 로 그 시트 캐시를 버려야 즉시 반영된다
+    (`HERO_FRAME_SCALE` 행 + 구운 캔버스 벌 둘 다).
 - 화면 캔버스는 **1024×576 고정**. 지평선 `HORIZON_Y = 215`, 걷는 띠는 `LANE_TOP 330 ~ LANE_BOTTOM 528`.
 - 마을 폭 `TOWN_W = 2600`, 필드 폭 `TUNING.worldW`(2600). 옛 3200 기준 좌표는 `fieldX()` 로 변환한다.
 - 세로 원근: 마을 `townDepth(y)`, 필드 `fieldDepth(y)`(0.74~1.06), 전라도 전용 `FIELD_DEPTH_JEONLA*`.
@@ -310,14 +357,16 @@ chokgwi-yeon/
 - 저장 키는 **`hanyang-combo.save.v38`** 그대로 둔다. 바꾸면 기존 유저의 이어하기가 사라진다.
 - `window.__v38`·`__v45`·`__v51`·`__v42`·`menuPanel` 등은 **검수용 디버그 훅**이다. 지우지 말고, 값을 늦게 읽도록
   화살표 래퍼(`tagSwitch: () => tagSwitch()`)를 유지한다. `[v63.6]` 은 `window.__v636`(`fade()`·`caveZone()`·`bootHeavy()`),
-  `[v63.7]` 은 `window.__v637`(`room()`·`boss()`·`depthAt()`·`pano()`·`skipDescent()`·`startDescent()`)을 더했다.
+  `[v63.7]` 은 `window.__v637`(`room()`·`boss()`·`depthAt()`·`pano()`·`skipDescent()`·`startDescent()`)을,
+  `[v63.8]` 은 `window.__v638`(`tune()`·`tuneOf()`·`setTune()`·`clearTune()`·`panel()`·`open()`·`close()`·`step()`·`flip()`·`copy()`·
+  `footProbe()`·`shadowProbe()`·`anchorMath()`)를 더했다.
 
 ---
 
 ## 6. 에셋
 
 - 그림·소리는 전부 `assets/` 아래 실제 파일이다. base64 `data:` URI 를 코드에 다시 넣지 않는다.
-- 코드에서는 `src: "assets/….webp?v=63.7"` 처럼 **상대경로 + 버전 쿼리**로 읽는다.
+- 코드에서는 `src: "assets/….webp?v=63.8"` 처럼 **상대경로 + 버전 쿼리**로 읽는다.
   (`js/assets.js` 의 `preloadSpriteSet`, `IMG_CACHE`, `px:1.4` 팩 아틀라스·Lanczos 굽기 경로는 원본 그대로다.)
 - **그림·소리를 교체하면 파일 이름은 그대로 두고 `?v=` 숫자(= `index.html` 의 스크립트 버전)만 올린다.**
   폰 브라우저가 옛 파일을 캐시로 들고 있으면 “왜 수정이 안 보이지?”가 되기 때문이다.
@@ -413,5 +462,14 @@ python3 -m http.server 8811 --bind 127.0.0.1 --directory .   # 저장소 루트�
       → `walk` → `done`(y 348, depth 0.89). 암전·대화 중에 미리 내려오지 않는다
 - [ ] **[v63.7] 계단 위에서 못 올라간다** — 마당 위끝 y 340 · 좌우 x 220/860 · 왼쪽 개울·폭포·부러진 돌기둥 진입 불가
 - [ ] **[v63.7] 다른 구역 회귀** — 1막 필드·9막 보스동굴·마을의 폭·배경 배율·원근이 v63.6 과 같다
+- [ ] **[v63.8] 발바닥 정렬** — `window.__v638.footProbe('kangchan',0,420,400,'idle')` 의 `box.footDy` 가 **-3~+2**,
+      `cxDy`(발끝 띠 중심) 가 **±3** 안. 강찬·새령·산적·두목 모두 같은 범위
+- [ ] **[v63.8] 그림자 반응** — `shadowProbe(50,0)` → `shadowProbe(50,240)` 에서 폭 124→50, 평균 알파 99→70 (작아지고 옅어진다)
+- [ ] **[v63.8] 튜닝표 단일 경로** — `setTune('kangchan','idle',{scale:1.10})` → 그 컷 높이가 정확히 **1.10배**
+      (227→250). 1.21배가 되면 이중 적용이다
+- [ ] **[v63.8] DEV 튜닝 패널** — DEV 모드에서만 `#tune-toggle` 이 보이고, 패널에서 시트/동작 선택 · 배율 ±1% ·
+      발높이 ±1px · 반전 · `📋 JSON 복사` 가 모두 동작한다(복사 결과가 `CHAR_SPRITE_TUNE` JSON)
+- [ ] **[v63.8] 3/4 시전 컷인** — 이기어검(R) 시전 1초 동안 화면 가장자리가 어두워지고 `kangchan_cast` 가 그 안에서만 보인다
+- [ ] **[v63.8] 적 그림 크기는 v63.7 그대로** — 산적 소굴 두목이 계단 위(y 248)에서 작게(0.52) 대기한다
 - [ ] GitHub Pages(`https://frogkws747.github.io/chokgwi-yeon/`)에서 같은 항목 재확인
 

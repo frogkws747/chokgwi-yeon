@@ -11,7 +11,7 @@
    townDepth, FIELD_DEPTH_TOP, FIELD_DEPTH_BOTTOM, FIELD_DEPTH_MIN, FIELD_DEPTH_MAX, FIELD_DEPTH_JEONLA_V
    FIELD_DEPTH_JEONLA_KNEE, FIELD_DEPTH_JEONLA_V2, FIELD_DEPTH_JEONLA_KNEE2, fieldDepth, zoneDepth, dodgeFrameIdx
    CAVE2_DEPTH_STAIR, CAVE2_DEPTH_Y0, CAVE2_DEPTH_Y1
-   DODGE_GHOST_CACHE, dodgeGhostFrame, drawDodgeGhost, drawPlayer
+   DODGE_GHOST_CACHE, dodgeGhostFrame, drawDodgeGhost, drawCastCutinShade, drawPlayer
    ------------------------------------ */
     function townDepth(y) {
       if (!state || state.zoneType !== "town") return 1;
@@ -142,7 +142,7 @@
       const sm = zoneDepth(img.y);
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, img.alpha));
-      ctx.translate(Math.round(img.x), Math.round(img.y - (img.z || 0)));
+      ctx.translate(Math.round(img.x), Math.round(img.y - (img.z || 0) + charTuneFoot(img.sheet, "dodge")));
       ctx.scale((img.facing || 1) * sm, sm);
       ctx.imageSmoothingEnabled = Math.abs(sm - 1) > 0.006;
       ctx.drawImage(fr,
@@ -151,6 +151,35 @@
         fr.width, fr.height);
       ctx.restore();
       return true;
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // [v63.8] 🎬 3/4 시점 시전 시트 격리 — 강찬이 주문을 외우는 1초 동안(kangchan_cast)
+    //   화면 가운데만 남기고 가장자리를 어둡게 누른다. 이 시트만 정면 3/4 각도라
+    //   옆모습 전투 컷 사이에 섮이면 어색했는데, 이제 '컷인' 한 장면으로 읽힌다.
+    //   0.18초 페이드 인 → 유지 → 마지막 0.28초 페이드 아웃. 그라디언트는 크기별로 캐싱한다.
+    // ═══════════════════════════════════════════════════════════════════════
+    function drawCastCutinShade(x, y, s) {
+      if (typeof YIGI === "undefined" || typeof yigi === "undefined") return;
+      const passed = Math.max(0, YIGI.castTime - yigi.cast);         // 경과(초)
+      const k = Math.min(1, passed / 0.18) * Math.min(1, Math.max(0, yigi.cast) / 0.28);
+      if (k <= 0.01) return;
+      const sc = (typeof s === "number" && s > 0) ? s : 1;
+      const R = Math.min(340, Math.round(168 * sc));
+      const cy = y - 72 * sc;
+      const g = cachedGrad("castshade" + R, () => {
+        const gg = ctx.createRadialGradient(0, 0, R * 0.34, 0, 0, R);
+        gg.addColorStop(0, "rgba(6,9,18,0)");
+        gg.addColorStop(0.55, "rgba(6,9,18,0.34)");
+        gg.addColorStop(1, "rgba(6,9,18,0.72)");
+        return gg;
+      });
+      ctx.save();
+      ctx.globalAlpha = k;
+      ctx.translate(x, cy);
+      ctx.fillStyle = g;
+      ctx.fillRect(-R, -R, R * 2, R * 2);
+      ctx.restore();
     }
 
     function drawPlayer() {
@@ -175,10 +204,9 @@
 
       const py = player.y - player.z;
       const stride = player.isMoving ? Math.sin(state.animTime * 15) * 11 : 0;
-      const shadowScale = Math.max(0.45, 1 - player.z / 260);
-      ctx.fillStyle = `rgba(0,0,0,${(0.45 * shadowScale).toFixed(2)})`;
-      // [v59.0] 커진 발밑에 맞춰 그림자도 1.5배
-      ctx.beginPath(); ctx.ellipse(player.x, player.y, 26 * pS * shadowScale, 9 * pS * shadowScale, 0, 0, Math.PI * 2); ctx.fill();
+      // [v63.8] 🕯️ 바닥 그림자 — 적·NPC 와 같은 공통 타원(drawGroundShadow)으로 통일.
+      //   원근(pS)에 따라 커지고, 점프(z)하면 작고 옅어진다.
+      drawGroundShadow(player.x, player.y, 26 * pS, 9 * pS, player.z, 0.45);
 
       // [v36] 달리기 흙먼지 — 발밑에서 뒤로 흩날린다
       player.dust.forEach((d) => {
@@ -194,6 +222,8 @@
       // [v42] 이기어검술 시전 중에는 전용 '주문 외우기' 시트를 재생한다
       const castingSeal = player.castTimer > 0 && state.activeChar === "kangchan" &&
         player.knockdownTimer <= 0 && player.hurtTimer <= 0;
+      // [v63.8] 🎬 3/4 시점 시전 시트는 어두워지는 컷인으로 격리한다(일반 전투 컷과 섞이지 않게)
+      if (castingSeal) drawCastCutinShade(player.x, player.y, pS);
       const drewSprite = castingSeal
         ? drawKangchanCastSprite(player.x, player.y, player.z, player.facing, YIGI.castTime - yigi.cast)
         : drawSpriteFrameAt(

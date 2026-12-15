@@ -84,7 +84,7 @@
       window.__v40 = window.__v39;   // [v40] 같은 핸들의 새 이름
       // [v63.6] 검수 창구 — 막 전환 암전 · 동굴 판정 · 지연 로드 상태
       window.__v636 = {
-        version: "v63.7",
+        version: "v63.8",
         fade: () => ({ phase: ZONE_FADE.phase, a: +ZONE_FADE.a.toFixed(2), key: ZONE_FADE.key,
           held: ZONE_FADE.held, timeout: ZONE_FADE.timeout }),
         caveZone: () => (!state || state.zoneType === "town") ? false
@@ -100,7 +100,7 @@
       };
       // [v63.7] 검수 창구 — 산적 소굴 1024×576 고정 보스방 · 두목 계단 하강 연출
       window.__v637 = {
-        version: "v63.7",
+        version: "v63.8",
         room: () => ({
           isCave2: isCave2Room(), w: zoneW(), camX: Math.round(state.cameraX), camY: Math.round(state.cameraY),
           walkY: [fieldWalkTopAt(state.cameraX + 512), fieldWalkBottomAt(0)],
@@ -139,6 +139,99 @@
           e.introDescent.phase = "walk"; e.introDescent.t = 0;
           return e.introDescent.phase;
         }
+      };
+      // [v63.8] 검수 창구 — 스프라이트 튜닝표 · 발바닥/그림자 실측 · DEV 튜닝 패널
+      window.__v638 = {
+        version: "v63.8",
+        tune: () => CHAR_SPRITE_TUNE,
+        tuneJson: () => JSON.stringify(CHAR_SPRITE_TUNE),
+        tuneOf: (k, a) => ({ scale: charTuneScale(k, a), footY: charTuneFoot(k, a), flipX: charTuneFlip(k, a) }),
+        setTune: (k, a, patch) => { v638Tune.key = k; v638Tune.anim = a; return v638TuneSet(patch || {}); },
+        resetTune: (k, a) => { if (k) v638Tune.key = k; if (a) v638Tune.anim = a; return v638TuneReset(); },
+        clearTune: () => { Object.keys(CHAR_SPRITE_TUNE).forEach((k) => delete CHAR_SPRITE_TUNE[k]); charTuneBust(null); return true; },
+        panel: () => ({ open: !!v638Tune.open, key: v638Tune.key, anim: v638Tune.anim,
+          chars: TUNE_CHARS.length, anims: v638TuneAnims(),
+          bodyClass: !!(document.body && document.body.className.indexOf("tuning") >= 0) }),
+        open: () => v638TuneOpen(),
+        close: () => v638TuneClose(),
+        step: (f, d) => v638TuneStep(f, d),
+        flip: () => v638TuneFlip(),
+        copy: () => v638TuneCopy(),
+        // 발바닥 실측 — 그 캐릭터·동작·컷을 (x, y) 에만 그리고 실제 픽셀의 발끝·중심을 돌려준다
+        footProbe: (charKey, fixFrame, x, y, animKey) => {
+          const px = (x == null) ? 420 : x, py = (y == null) ? 400 : y;
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          const drew = drawSpriteFrameAt(charKey, px, py, 0, 1, false, false, false, null, 1,
+            null, null, (fixFrame == null ? null : fixFrame), false, false, 1, animKey || null);
+          const box = pixelBox(px - 220, py - 300, 440, 360, px, py);
+          ctx.restore();
+          return { drew, box };
+        },
+        // 바닥 그림자 실측 — 높이 z 별로 그림자의 폭·진하기가 반응하는지
+        shadowProbe: (rx, z) => {
+          ctx.save();
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          drawGroundShadow(420, 400, rx || 50, (rx || 50) * 0.35, z || 0, 0.45);
+          const box = pixelBox(300, 330, 260, 110, 420, 400);
+          ctx.restore();
+          return box;
+        },
+        // 화면 없이 결정 — 발끝·중심·키를 그 자리에서 계산(픽셀 측정 없이)
+        anchorMath: (charKey, fixFrame, depth) => {
+          const cfg = EMBEDDED_SPRITES[charKey];
+          const entry = spriteCache[charKey];
+          if (!cfg || !entry || !entry.ready) return null;
+          const boxes = charFrameBoxes(charKey, cfg, entry);
+          const b = boxes[fixFrame | 0];
+          if (!b) return null;
+          const isHero = !!HERO_SHEETS[charKey];
+          const dq = depthQuant(depth || 1);
+          const sc = isHero ? heroFrameScale(charKey, cfg, fixFrame | 0) * dq : CHAR_S * dq;
+          const left = -cfg.drawW * sc / 2 + b.x * sc;
+          return {
+            footY: (-cfg.drawH * sc + cfg.offsetY * sc + b.y * sc + b.h * sc),
+            cx: left + b.w * sc / 2, w: b.w * sc, h: b.h * sc, scale: sc
+          };
+        }
+      };
+      // (블록 안 const — 전역 이름을 만들지 않는다)
+      const pixelBox = (x0, y0, w, h, cx, cy) => {
+        const W = Math.min(w, canvas.width), H = Math.min(h, canvas.height);
+        const d = ctx.getImageData(Math.max(0, x0 | 0), Math.max(0, y0 | 0), W, H).data;
+        const gx0 = Math.max(0, x0 | 0), gy0 = Math.max(0, y0 | 0);
+        let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, sumX = 0, n = 0, alphaSum = 0;
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            if (d[(y * W + x) * 4 + 3] > 24) {
+              const gx = x + gx0, gy = y + gy0;
+              if (gx < minX) minX = gx; if (gx > maxX) maxX = gx;
+              if (gy < minY) minY = gy; if (gy > maxY) maxY = gy;
+              sumX += gx; n += 1; alphaSum += d[(y * W + x) * 4 + 3];
+            }
+          }
+        }
+        if (n === 0) return { empty: true };
+        // 두 번째 통과 — 발끝 위 6px 띠의 중심(발바닥 중앙)을 잰다
+        let bx = 0, bn = 0, band = 0;
+        for (let y = 0; y < H; y++) {
+          const gy = y + gy0;
+          if (gy < maxY - 6) continue;
+          for (let x = 0; x < W; x++) {
+            if (d[(y * W + x) * 4 + 3] > 24) { bx += x + gx0; bn += 1; }
+          }
+          band += 1;
+        }
+        const bCx = bn ? bx / bn : minX;
+        return {
+          empty: false, x0: minX, x1: maxX, y0: minY, y1: maxY,
+          w: maxX - minX + 1, h: maxY - minY + 1,
+          cx: +(sumX / n).toFixed(2), bottomCx: +bCx.toFixed(2), bandRows: band,
+          footDy: +(maxY - cy).toFixed(1), cxDy: +(bCx - cx).toFixed(1),
+          alpha: +(alphaSum / n).toFixed(1)
+        };
       };
       // [v58] 검수용 — 신규 38종 · 광원 · 에디터 조이스틱
       window.__v58 = {
@@ -180,7 +273,7 @@
       });
       // [v62.1] 검수 창구 — 필드 걷기 경계(walkTop(x))·필드 원근(fieldDepth)
       window.__v621 = {
-        version: "v63.7",
+        version: "v63.8",
         keys: () => Object.keys(FIELD_WALK),
         table: (k) => (FIELD_WALK[k] || []).map((p) => [p[0], p[1]]),
         topAt: (x) => fieldWalkTopAt(x),
@@ -209,7 +302,7 @@
       };
       // [v62.0] 검수 창구 — 필드 파노라마 5단계 · 새령 공격/달리기 배율 · 쓰러진 주민 20종
       window.__v62 = {
-        version: "v63.7",
+        version: "v63.8",
         worldW: TUNING.worldW, fieldW: FIELD_PANO_W, scale: FIELD_PANO_SCALE,
         srcY: FIELD_PANO_SRC_Y, bottomY: FIELD_PANO_BOTTOM_Y,
         panoKeyFor: (i) => fieldPanoKeyFor(i),
@@ -237,7 +330,7 @@
       };
       // [v62.3] 검수 창구 — 지금 구역의 걷기 경계·차단 박스를 그대로 돌려준다 (오버레이 검수용)
       window.__v623 = {
-        version: "v63.7",
+        version: "v63.8",
         key: () => (state && state.zoneType === "stage") ? fieldPanoKeyFor() : null,
         table: (k) => { const t = FIELD_WALK_JEONLA[k || fieldPanoKeyFor()] || []; return t.map((p) => [p[0], p[1]]); },
         boxes: (k) => { const b = FIELD_BLOCK_BOXES_JEONLA[k || fieldPanoKeyFor()] || []; return b.map((r) => r.slice()); },

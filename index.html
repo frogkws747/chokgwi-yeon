@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>착귀갑사-연</title>
   <!-- 무빌드 · 클래식 스크립트. js 파일은 아래 순서대로 실행되며 전역을 공유한다 (SPEC.md 참조) -->
-  <link rel="stylesheet" href="css/style.css?v=63.7" />
+  <link rel="stylesheet" href="css/style.css?v=63.8" />
 </head>
 <body>
 
@@ -75,10 +75,11 @@
       <button id="ms-bar-close" class="ms-item close" type="button" aria-label="메뉴 닫기">✕</button>
     </div>
     <div id="ms-sub" aria-hidden="true">
-      <div class="menu-head"><span>착귀갑사-연</span><span class="ver-badge" title="빌드 버전">[v63.7]</span></div>
+      <div class="menu-head"><span>착귀갑사-연</span><span class="ver-badge" title="빌드 버전">[v63.8]</span></div>
       <button id="sound-toggle" class="menu-item" type="button">소리 ON</button>
       <button id="menu-prologue" class="menu-item" type="button">📖 프롤로그 다시 보기 <em>컷신</em></button>
       <button id="editor-toggle" class="menu-item dev" type="button">🛠️ 맵 에디터 <em>DEV</em></button>
+      <button id="tune-toggle" class="menu-item dev" type="button">🎛️ 스프라이트 튜닝 <em>DEV</em></button>
       <button id="reset-game" class="menu-item danger" type="button">🗑️ 새 게임 (초기화) <em>자동 저장 삭제</em></button>
       <div class="menu-help">
         왼쪽 필드를 짚고 끌면 이동(끝까지 밀면 <b>달리기</b>) · <b>HUD 카드를 톡 = 교대</b> · <b>↓+공격</b>=다리걸기 · <b>↑↑+공격</b>=반격<br/>
@@ -142,6 +143,32 @@
       </div>
     </div>
     <div id="dev-toast"></div>
+
+    <!-- [v63.8] 🎛️ 스프라이트 튜닝 패널 (DEV 전용) — 캐릭터×동작 배율·발높이·좌우반전 미세조정 -->
+    <div id="tune-panel" aria-hidden="true">
+      <div class="tp-head">
+        <span class="tp-title">🎛️ 스프라이트 튜닝 <em id="tp-count">0</em></span>
+        <button class="tp-x" id="tp-close" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div class="tp-row tp-scroll" id="tp-chars"></div>
+      <div class="tp-row tp-scroll" id="tp-anims"></div>
+      <div class="tp-row tp-ctl">
+        <span class="tp-lab">배율</span>
+        <button class="tp-btn" id="tp-scale-dn" type="button" aria-label="배율 내리기">−</button>
+        <span class="tp-val" id="tp-scale">1.000</span>
+        <button class="tp-btn" id="tp-scale-up" type="button" aria-label="배율 올리기">+</button>
+        <span class="tp-lab">발높이</span>
+        <button class="tp-btn" id="tp-foot-dn" type="button" aria-label="발높이 내리기">−</button>
+        <span class="tp-val" id="tp-foot">0</span>
+        <button class="tp-btn" id="tp-foot-up" type="button" aria-label="발높이 올리기">+</button>
+      </div>
+      <div class="tp-row tp-ctl">
+        <button class="tp-btn wide" id="tp-flip" type="button">⇄ 반전 OFF</button>
+        <button class="tp-btn" id="tp-reset" type="button">↺ 초기화</button>
+        <button class="tp-btn copy" id="tp-copy" type="button">📋 JSON 복사</button>
+      </div>
+      <div class="tp-note" id="tp-note">캐릭터 → 동작을 고르고 −/+ 로 미세조정 (배율 0.01 · 발높이 1px)</div>
+    </div>
 
     <div id="skill-cutin">
       <span id="cutin-char" class="cutin-char">강찬</span>
@@ -333,33 +360,33 @@
 
 
 
-  <script src="js/audio.js?v=63.7"></script>
-  <script src="js/data.js?v=63.7"></script>
-  <script src="js/config.js?v=63.7"></script>
-  <script src="js/core.js?v=63.7"></script>
-  <script src="js/dialogue.js?v=63.7"></script>
-  <script src="js/npc.js?v=63.7"></script>
-  <script src="js/gear.js?v=63.7"></script>
-  <script src="js/save.js?v=63.7"></script>
-  <script src="js/hud.js?v=63.7"></script>
-  <script src="js/world.js?v=63.7"></script>
-  <script src="js/enemies.js?v=63.7"></script>
-  <script src="js/skills.js?v=63.7"></script>
-  <script src="js/ui.js?v=63.7"></script>
-  <script src="js/player.js?v=63.7"></script>
-  <script src="js/combat.js?v=63.7"></script>
-  <script src="js/update.js?v=63.7"></script>
-  <script src="js/background.js?v=63.7"></script>
-  <script src="js/props.js?v=63.7"></script>
-  <script src="js/render-world.js?v=63.7"></script>
-  <script src="js/assets.js?v=63.7"></script>
-  <script src="js/animation.js?v=63.7"></script>
-  <script src="js/sprites.js?v=63.7"></script>
-  <script src="js/render-player.js?v=63.7"></script>
-  <script src="js/render-enemy.js?v=63.7"></script>
-  <script src="js/draw.js?v=63.7"></script>
-  <script src="js/prologue.js?v=63.7"></script>
-  <script src="js/editor.js?v=63.7"></script>
-  <script src="js/main.js?v=63.7"></script>
+  <script src="js/audio.js?v=63.8"></script>
+  <script src="js/data.js?v=63.8"></script>
+  <script src="js/config.js?v=63.8"></script>
+  <script src="js/core.js?v=63.8"></script>
+  <script src="js/dialogue.js?v=63.8"></script>
+  <script src="js/npc.js?v=63.8"></script>
+  <script src="js/gear.js?v=63.8"></script>
+  <script src="js/save.js?v=63.8"></script>
+  <script src="js/hud.js?v=63.8"></script>
+  <script src="js/world.js?v=63.8"></script>
+  <script src="js/enemies.js?v=63.8"></script>
+  <script src="js/skills.js?v=63.8"></script>
+  <script src="js/ui.js?v=63.8"></script>
+  <script src="js/player.js?v=63.8"></script>
+  <script src="js/combat.js?v=63.8"></script>
+  <script src="js/update.js?v=63.8"></script>
+  <script src="js/background.js?v=63.8"></script>
+  <script src="js/props.js?v=63.8"></script>
+  <script src="js/render-world.js?v=63.8"></script>
+  <script src="js/assets.js?v=63.8"></script>
+  <script src="js/animation.js?v=63.8"></script>
+  <script src="js/sprites.js?v=63.8"></script>
+  <script src="js/render-player.js?v=63.8"></script>
+  <script src="js/render-enemy.js?v=63.8"></script>
+  <script src="js/draw.js?v=63.8"></script>
+  <script src="js/prologue.js?v=63.8"></script>
+  <script src="js/editor.js?v=63.8"></script>
+  <script src="js/main.js?v=63.8"></script>
 </body>
 </html>

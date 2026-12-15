@@ -10,6 +10,7 @@
 /* --- 이 파일이 선언하는 전역 (57개) ---
    CHAR_S, HERO_MUL, HERO_S, HERO_ANIM_SCALE, ATK_ANIMS, heroAnimScale
    HERO_SHEETS, HERO_FRAME_SCALE, heroFrameScale, heroScaleOf, DEPTH_Q, depthQuant
+   CHAR_SPRITE_TUNE, CHAR_TUNE_IDLE, charTuneRow, charTuneScale, charTuneFoot, charTuneFlip
    warmDepthQ, HIT_S, FX_S, canvas, ctx, state
    player, enemies, drops, projectiles, enemyShots, effects
    props, npcs, portals, CHARGE_THRESHOLD, CHARGE_RADIUS, CHARGE_CRESCENT_VX
@@ -65,11 +66,13 @@
       if (!row) {
         row = {};
         const anims = cfg.anims || {};
+        // [v63.8] 🎛️ CHAR_SPRITE_TUNE — 동작별 손잡이(scale)를 **굽는 배율 안에 한 번만** 곱한다.
+        //   그리기 단계에서 또 곱하면 이중 리샘플(v63.3 에서 없앤 뿌염)이 돌아온다.
         // 우선순위: 서기 → 걷기 → 달리기 (한 프레임이 여러 동작에 쓰이면 앞의 것)
         ["idle", "walk", "run"].forEach((a) => {
           const an = anims[a];
           if (!an) return;
-          const s = HERO_S * heroAnimScale(sheetKey, a);
+          const s = HERO_S * heroAnimScale(sheetKey, a) * charTuneScale(sheetKey, tuneKeyOf(sheetKey, a));
           (an.indices || []).forEach((i) => { if (!(i in row)) row[i] = s; });
         });
         // [v62.0] 공격·스킬 프레임도 서기 체격에 맞춘 배율로 굽는다
@@ -78,17 +81,19 @@
         ATK_ANIMS.forEach((a) => {
           const an = anims[a];
           if (!an) return;
-          (an.indices || []).forEach((i) => { if (!(i in row)) row[i] = atkS; });
+          const s = atkS * charTuneScale(sheetKey, tuneKeyOf(sheetKey, a));
+          (an.indices || []).forEach((i) => { if (!(i in row)) row[i] = s; });
         });
         // [v63.2] 회피 컷(0~5)은 회피 배율로 굽는다 — idle 목록에 없는 1~5번 컷도 같은 배율
         const dn = anims.dodge;
         if (dn) {
           const ds = HERO_S * ((HERO_ANIM_SCALE[sheetKey] && HERO_ANIM_SCALE[sheetKey].dodge != null)
-            ? HERO_ANIM_SCALE[sheetKey].dodge : 1);
+            ? HERO_ANIM_SCALE[sheetKey].dodge : 1) * charTuneScale(sheetKey, tuneKeyOf(sheetKey, "dodge"));
           (dn.indices || []).forEach((i) => { if (!(i in row)) row[i] = ds; });
         }
         Object.keys(anims).forEach((a) => {
-          (anims[a].indices || []).forEach((i) => { if (!(i in row)) row[i] = HERO_S; });
+          const s = HERO_S * charTuneScale(sheetKey, tuneKeyOf(sheetKey, a));
+          (anims[a].indices || []).forEach((i) => { if (!(i in row)) row[i] = s; });
         });
         HERO_FRAME_SCALE.set(sheetKey, row);
       }
@@ -99,6 +104,48 @@
       fn.dq = (typeof dq === "number" && dq > 0) ? dq : 1;     // [v63.3] 이 벌을 구운 원근 눈금
       return fn;
     }
+    // ═══════════════════════════════════════════════════════════════════════
+    // [v63.8] 🎛️ 캐릭터 스프라이트 튜닝표 — 시트 × 동작별 { scale, footY, flipX }
+    //   지금까지 배율은 HERO_ANIM_SCALE(동작별) · HERO_FRAME_SCALE(프레임별 굽기) ·
+    //   enemySpriteScale(적) 세 곳에 흩어져 있었다. v63.8 부터 이 표가 **추가 손잡이 하나**이고,
+    //   기존 배율에 곱해져 굽는 값 안에서 한 번만 반영된다(따라서 이중 스케일이 생기지 않는다).
+    //   · scale : 기존 배율에 곱하는 값 (1 = 손대지 않음, 0.5~2.0 권장)
+    //   · footY : 발바닥 기준선을 위(-)/아래(+)로 미는 화면 픽셀 — 그리기 단계에서만 적용
+    //   · flipX : 그 시트·동작을 좌우 뒤집어 그린다 (facing 과 XOR)
+    //   DEV 모드의 🎛️ 튜닝 패널이 이 표를 고치고 JSON 으로 복사한다.
+    //   ※ 빈 표가 기본값이다 — 여기에 값을 넣으면 그 시트·동작만큼 그림이 바뀐다.
+    // ═══════════════════════════════════════════════════════════════════════
+    const CHAR_SPRITE_TUNE = {
+      // 예) kangchan: { run: { scale: 1.02, footY: -1, flipX: false },   // 달리기만 살짝 키우고 1px 올림
+      //                 "*":   { scale: 1.00, footY: 0,  flipX: false } }  // 그 시트 기본값
+    };
+    const CHAR_TUNE_IDLE = { scale: 1, footY: 0, flipX: false };
+    // 시트키 + 동작키 → 그 줄(없으면 시트 기본값 "*", 그것도 없으면 null)
+    function charTuneRow(key, animKey) {
+      const row = CHAR_SPRITE_TUNE[key];
+      if (!row) return null;
+      return (animKey && row[animKey]) || row["*"] || null;
+    }
+    // [v63.8] 시전 시트(kangchan_cast)는 4컷이 idle·castSeal·skill1·skill2 에 겹쳐 있어
+    //   동작별로 나누면 한 칸이 먼저 잡은 줄을 따라간다. 이 시트만 시트 전체 값("*")으로 튜닝한다.
+    function tuneKeyOf(sheetKey, animKey) {
+      return (sheetKey === "kangchan_cast") ? "*" : animKey;
+    }
+    function charTuneScale(key, animKey) {
+      const r = charTuneRow(key, animKey);
+      const v = r && r.scale;
+      return (typeof v === "number" && isFinite(v) && v > 0.05) ? v : 1;
+    }
+    function charTuneFoot(key, animKey) {
+      const r = charTuneRow(key, animKey);
+      const v = r && r.footY;
+      return (typeof v === "number" && isFinite(v)) ? v : 0;
+    }
+    function charTuneFlip(key, animKey) {
+      const r = charTuneRow(key, animKey);
+      return !!(r && r.flipX);
+    }
+
     // ═══════════════════════════════════════════════════════════════════════
     // [v63.3] 🔎 원근을 '굽기 배율'에 넣는다 — 뿌옇게 보이던 진짜 원인 제거
     //   v62.1 에서 필드에도 Y축 원근(0.48~1.06)이 들어왔지만 굽기는 HERO_S 고정이었다.

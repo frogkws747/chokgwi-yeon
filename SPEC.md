@@ -2,12 +2,33 @@
 
 > 이 문서는 피클·제미나이·챗GPT 등 **여러 AI와 사람이 같은 저장소를 함께 고칠 때 지키는 공용 규칙**이다.
 > 코드를 고치기 전에 이 문서를 끝까지 읽고, 고친 뒤에는 아래 「검수 체크리스트」를 그대로 밟는다.
-> 기준 판: **`[v63.9]`**(2026-12-15). v63.8.1 위에 **이동 감속 마찰 · 공격 선딜/휘두름 타이밍 대비 · 적중 히트스톱** 을 올린 판이다
-> (좌표·저장 형식·화면 배치 변화 없음). 바뀐 것은 아래 「v63.9 변경 요약」 참고.
+> 기준 판: **`[v63.9.1]`**(2026-12-15). v63.9 위에 **DEV 🎛️ 스프라이트 튜닝 패널의 항목 선택 UI를 `[◀] [드롭다운] [▶]` 로 바꾸고,
+> 패널 터치가 뒤쪽 캐릭터로 새지 않게 막은** 판이다(게임 규칙·좌표·저장 형식·손맛 수치 변화 없음). 바뀐 것은 아래 「v63.9.1 변경 요약」 참고.
 
 ---
 
-## 0-0. v63.9 변경 요약 (2026-12-15)
+## 0-0. v63.9.1 변경 요약 (2026-12-15)
+
+**DEV 도구 판.** 모바일 가로(780×310·844×390)에서 캐릭터 18종·동작 칩이 가로로 잘려 **오른쪽 끝 항목을 고를 수 없던 문제**를
+`[◀] [<select>] [▶]` 구조로 바꿔 없앴다. 손대지 않은 것: v63.9 이동 감속·공격 타이밍·히트스톱, v63.8.1 모바일 비율(`--ui-s`)·`⛶ 전체화면`·`100dvh`,
+v63.7 `cave2` 보스방, `js/main.js`(따라서 `window.__v639` 검수 훅도 글자 그대로).
+
+| 항목 | v63.9 | v63.9.1 |
+|---|---|---|
+| 항목 선택 | 캐릭터·동작을 **가로 칩 나열**(`#tp-chars`·`#tp-anims` + `.tp-scroll`) | **`[◀] [<select>] [▶]`** — 목록은 OS 드롭다운이 그리므로 18번째 시트·마지막 동작까지 **잘림 없이 선택** |
+| 순환 | 칩을 직접 찾아 눌러야 함 | **◀/▶ 한 칸씩**, 첫 항목에서 ◀ = 마지막, 마지막에서 ▶ = 첫 항목 |
+| 터치 차단 | 전역 `* { touch-action: none; }` + 문서 `touchmove` 가드가 패널 안 스크롤을 막았다 | `#tune-panel`·하위에 **`touch-action: pan-x pan-y`**(드롭다운은 `auto`) + `pointerdown`·`touchstart`·`touchmove` **`stopPropagation()`** (`preventDefault` 없음 — 버튼·드롭다운을 막지 않는다) |
+| 패널 위치·크기 | 왼쪽 **아래** 430×(≈193) — 서 있는 캐릭터를 가렸다 | 왼쪽 **위** 320×(193), 낮은 가로에서는 **286×153** — 발밑이 늘 보인다(세로 화면은 아래쪽 전체 폭) |
+| 패널이 덮는 HUD | — | 튜닝 중에만 `.zone-badge`·`.left-hud` 를 감춘다(`body.tuning`, 맵 에디터의 `body.editing` 과 같은 방식). 닫으면 그대로 돌아온다 |
+| 유지 | — | `scale ±0.01` · `footY ±1px` · `flipX` · 초기화 · `📋 JSON 복사` · DEV 모드가 꺼지면 패널·버튼 없음 |
+| 배지·쿼리 | `[v63.9]` · `?v=63.9` | `[v63.9.1]` · `?v=63.9.1` (에셋 쿼리 포함 일괄) |
+
+검수 훅: 새 전역 없음 — `window.__v638.panel()`(`key`·`anim`·`chars:18`·`anims`), `window.__v639`(손맛) 그대로.
+새로 생긴 DOM: `#tp-char`·`#tp-anim`(select), `#tp-char-prev/next`·`#tp-anim-prev/next`(button). 없어진 DOM: `#tp-chars`·`#tp-anims`.
+
+---
+
+## 0-1. v63.9 변경 요약 (2026-12-15)
 
 **손맛(조작감) 판.** 걸음을 뗄 때 미끄러지는 짧은 마찰, 공격의 선딜→휘두름 프레임 대비,
 적에게 실제로 맞는 순간의 50ms 히트스톱을 넣었다. 좌표·저장 형식·화면 배치·에셋은 손대지 않았고,
@@ -32,7 +53,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-1. v63.8.1 변경 요약 (2026-12-15)
+## 0-2. v63.8.1 변경 요약 (2026-12-15)
 
 **폰을 가로로 눌렀을 때 화면을 가리던 HUD·버튼을 게임 상자 비율에 맞춰 줄이고, 주소창을 걷어낼 `⛶ 전체화면` 버튼을 넣은 판.**
 게임 규칙·좌표·저장 형식은 손대지 않았다. `1024×576` 이상(데스크톱·태블릿 가로)은 **v63.8 과 같은 크기·위치**다.
@@ -52,7 +73,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-2. v63.8 변경 요약 (2026-12-15)
+## 0-3. v63.8 변경 요약 (2026-12-15)
 
 **그림이 서는 자리(발바닥)와 그림자, 그리고 배율을 만질 수 있는 손잡이**를 정리한 판.
 게임 규칙·좌표·저장 형식은 손대지 않았고, v63.7 화면(특히 산적 소굴 두목 하강)은 그대로 보존했다.
@@ -86,7 +107,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-3. v63.7 변경 요약 (2026-12-15)
+## 0-4. v63.7 변경 요약 (2026-12-15)
 
 전라도 산적 소굴(중간보스방, `cave2`)만 **1024×576 한 화면 고정 방**으로 다시 짓고, 두목 산적이 계단 위에서
 작게 대기하다가 암전·대화가 끝난 뒤 계단을 걸어 내려오며 원근으로 커지는 연출을 넣은 판.
@@ -108,7 +129,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-4. v63.6 변경 요약 (2026-12-15)
+## 0-5. v63.6 변경 요약 (2026-12-15)
 
 사용자 지적 3건(동굴에 하늘·달이 보임 / 막 넘어갈 때 배경이 팝 하고 등장 / 첫 로딩이 무김)을 한 판에 고친 판.
 게임 규칙·좌표·저장 형식은 손대지 않았다.
@@ -131,7 +152,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-5. 이전 판(v63.5) 변경 요약 (2026-12-15)
+## 0-6. 이전 판(v63.5) 변경 요약 (2026-12-15)
 
 첫 번째 안전 정리 — 그림을 미리 다 받아 두던 것을 '그 구역에 들어설 때'로 미루고, 파노라마가 이미 덮는
 지면·원경 채우기를 건너뛴 판. 게임 규칙·좌표·저장은 손대지 않았다.
@@ -217,7 +238,7 @@ chokgwi-yeon/
 | 24 | `js/render-enemy.js` | 적 스프라이트 그리기·적 탄막·검기/베기 이펙트 | 436 | 18 |
 | 25 | `js/draw.js` | 한 프레임 렌더 순서(draw) — 배경→구조물→캐릭터→HUD→암전 | 411 | 1 |
 | 26 | `js/prologue.js` | 프롤로그 컷신(5장면)·타이틀 화면·이어하기·부팅(bootLoad) | 520 | 46 |
-| 27 | `js/editor.js` | DEV 맵 에디터 (상태·조이스틱 + 팔레트·배치·내보내기) — 아래 NOTE 참조 | 1176 | 95 |
+| 27 | `js/editor.js` | DEV 맵 에디터 (상태·조이스틱 + 팔레트·배치·내보내기) — 아래 NOTE 참조 | 1462 | 100 |
 | 28 | `js/main.js` | 게임 루프·커스텀맵 로드·에디터 배선·⛶ 전체화면·첫 프레임 시작 | 726 | 3 |
 
 ### 왜 이 순서인가 (의존 요약)
@@ -344,8 +365,9 @@ chokgwi-yeon/
 
 ### `js/editor.js` — DEV 맵 에디터 (상태·조이스틱 + 팔레트·배치·내보내기) — 아래 NOTE 참조
 
-전역 111개: `edJoy`, `ED_JOY_R`, `edJoyEl`, `edJoySyncMode`, `edJoySetMode`, `edJoyTrack`, `edJoyRelease`, `v58EditorTick`, `v58WireEditorJoy`, `customMaps`, `zoneCustom`, `zoneHideDefaults`, `v39Seq`, `editorState`, `TILE_TW`, `PROP_CW`, `TILE_PROP_KEYS`, `TOTEM_KEYS`, `TOTEM_FW`, `CUSTOM_MAPS_KEY`, `V39_CATS`, `V39_LAYER_NAME`, `V39_LAYER_ORDER`, `V39_BUILDING_ITEMS`, `V39_FLOOR_CATS`, `V39_FLOOR_KEYS`, `v39IsFloorKey`, `v39IsFloorDef`, `v39DefaultLayer`, `v39SortY`, `v39ExportText`, `v39ToastTimer`, `v39Def`, `currentZoneKey`, `v39NormZone`, `v39ZoneEntry`, `loadCustomMaps`, `saveCustomMaps`, `refreshZoneCustom`, `drawV39Prop`, `v39Z`, `decorFloor`, `decorSeed`, `decorRand`, `isMountainField`, `DECOR_KEEP_OUT`, `decorBlocked`, `decorTry`, `buildZoneDecor`, `decorBelt`, `DECOR_BELT_H`, `drawDecorSprite`, `bakeDecorBelt`, `drawDecorItem`, `drawDecorBelt`, `drawDecorLayer`, `drawCustomMapLayer`, `v39ClampCam`, `v39HitAt`, `v39Snapshot`, `v39Place`, `v39Delete`, `v39Duplicate`, `v39Undo`, `v39Scale`, `v39CycleLayer`, `v39Order`, `v46RotOf`, `v46FlipOf`, `v39Rotate`, `v39FlipToggle`, `v39SnapXY`, `openEditor`, `closeEditor`, `v39WorldPoint`, `v39PointerDown`, `v39PointerMove`, `v39PointerUp`, `drawEditorOverlay`, `drawEditorSelection`, `v39El`, `v39Toast`, `v39SyncZoneLabel`, `v39SyncHideBtn`, `v39SetHideDefaults`, `v39ToggleHideDefaults`, `v39SyncEditRow`, `v39Chip`, `v39BuildPalette`, `v39Export`, `v39CopyExport`, `v39Reset`, `v39TapBadge`, `v39UnlockDev`, `v39WireEditorUI`,
-`TUNE_CHARS`, `TUNE_ANIM_LABEL`, `v638Tune`, `v638TuneAnims`, `v638TuneRaw`, `v638TuneChip`, `v638TuneBuild`,
+전역 116개: `edJoy`, `ED_JOY_R`, `edJoyEl`, `edJoySyncMode`, `edJoySetMode`, `edJoyTrack`, `edJoyRelease`, `v58EditorTick`, `v58WireEditorJoy`, `customMaps`, `zoneCustom`, `zoneHideDefaults`, `v39Seq`, `editorState`, `TILE_TW`, `PROP_CW`, `TILE_PROP_KEYS`, `TOTEM_KEYS`, `TOTEM_FW`, `CUSTOM_MAPS_KEY`, `V39_CATS`, `V39_LAYER_NAME`, `V39_LAYER_ORDER`, `V39_BUILDING_ITEMS`, `V39_FLOOR_CATS`, `V39_FLOOR_KEYS`, `v39IsFloorKey`, `v39IsFloorDef`, `v39DefaultLayer`, `v39SortY`, `v39ExportText`, `v39ToastTimer`, `v39Def`, `currentZoneKey`, `v39NormZone`, `v39ZoneEntry`, `loadCustomMaps`, `saveCustomMaps`, `refreshZoneCustom`, `drawV39Prop`, `v39Z`, `decorFloor`, `decorSeed`, `decorRand`, `isMountainField`, `DECOR_KEEP_OUT`, `decorBlocked`, `decorTry`, `buildZoneDecor`, `decorBelt`, `DECOR_BELT_H`, `drawDecorSprite`, `bakeDecorBelt`, `drawDecorItem`, `drawDecorBelt`, `drawDecorLayer`, `drawCustomMapLayer`, `v39ClampCam`, `v39HitAt`, `v39Snapshot`, `v39Place`, `v39Delete`, `v39Duplicate`, `v39Undo`, `v39Scale`, `v39CycleLayer`, `v39Order`, `v46RotOf`, `v46FlipOf`, `v39Rotate`, `v39FlipToggle`, `v39SnapXY`, `openEditor`, `closeEditor`, `v39WorldPoint`, `v39PointerDown`, `v39PointerMove`, `v39PointerUp`, `drawEditorOverlay`, `drawEditorSelection`, `v39El`, `v39Toast`, `v39SyncZoneLabel`, `v39SyncHideBtn`, `v39SetHideDefaults`, `v39ToggleHideDefaults`, `v39SyncEditRow`, `v39Chip`, `v39BuildPalette`, `v39Export`, `v39CopyExport`, `v39Reset`, `v39TapBadge`, `v39UnlockDev`, `v39WireEditorUI`,
+`TUNE_CHARS`, `TUNE_ANIM_LABEL`, `v638Tune`, `v638TuneAnims`, `v638TuneRaw`, `v638TuneCharIndex`, `v638TuneFillChars`,
+`v638TuneFillAnims`, `v638TuneBuild`, `v638TuneCycle`, `v638TunePickKey`, `v638TunePickAnim`,
 `v638TuneSync`, `v638TuneSet`, `v638TuneStep`, `v638TuneFlip`, `v638TuneReset`, `v638TuneCopy`, `v638TuneOpen`,
 `v638TuneClose`, `v638TuneWire`
 
@@ -526,6 +548,16 @@ python3 -m http.server 8811 --bind 127.0.0.1 --directory .   # 저장소 루트�
       (227→250). 1.21배가 되면 이중 적용이다
 - [ ] **[v63.8] DEV 튜닝 패널** — DEV 모드에서만 `#tune-toggle` 이 보이고, 패널에서 시트/동작 선택 · 배율 ±1% ·
       발높이 ±1px · 반전 · `📋 JSON 복사` 가 모두 동작한다(복사 결과가 `CHAR_SPRITE_TUNE` JSON)
+- [ ] **[v63.9.1] 18번째 시트·마지막 동작까지 고를 수 있다** — `780×310` 가로에서 `🎛️ 스프라이트 튜닝` 을 열고
+      `#tp-char` 드롭다운에 **18개**(마지막 `산신 호랑이`)가 뜨고, `sanshin_tiger` 선택 후 `#tp-anim` 의 **마지막 동작(`loop`)** 이 고를 수 있다.
+      칩 나열(`#tp-chars`·`#tp-anims`·`.tp-scroll`)은 **없어야** 한다
+- [ ] **[v63.9.1] ◀▶ 가 끝에서 처음으로 돈다** — 마지막 시트(`sanshin_tiger`)에서 `▶` = `kangchan`, 첫 시트에서 `◀` = `sanshin_tiger`.
+      동작도 첫 항목에서 `◀` = 마지막 동작(강찬 `knockdown`)
+- [ ] **[v63.9.1] 패널 터치가 캐릭터로 새지 않는다** — 패널의 버튼·드롭다운을 누르는 동안 `player.x`·`player.y` 가 **한 px 도 변하지 않고**,
+      `#pad-layer` 가 뜨지 않는다(`joyVec.active` false 유지). `#tune-panel` 의 `touch-action` 은 `pan-x pan-y`
+- [ ] **[v63.9.1] 발밑이 가리지 않는다** — 모바일 가로에서 패널이 **왼쪽 위**에 있고(낮은 가로 286×153), 패널 아래 끝이
+      캐릭터 발밑 화면 좌표보다 **위**다. 튜닝 중에는 `.zone-badge`·`.left-hud` 가 잠시 숨고, 패널을 닫으면 돌아온다
+- [ ] **[v63.9.1] DEV 가 꺼지면 아무것도 안 보인다** — 새로고침 후(DEV 잠금 전) `#tune-toggle`·`#tune-panel` 모두 `display:none`
 - [ ] **[v63.8] 3/4 시전 컷인** — 이기어검(R) 시전 1초 동안 화면 가장자리가 어두워지고 `kangchan_cast` 가 그 안에서만 보인다
 - [ ] **[v63.8] 적 그림 크기는 v63.7 그대로** — 산적 소굴 두목이 계단 위(y 248)에서 작게(0.52) 대기한다
 - [ ] **[v63.8.1] 작은 화면에서 HUD·버튼이 같이 줄어든다** — `780×310` 에서 `window.__v6381.uiScale()` 이

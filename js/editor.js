@@ -9,7 +9,7 @@
  * 원본 v63.4 단일 HTML을 기능 변경 없이 잘라 옮긴 파일이다.
  * ========================================================================= */
 
-/* --- 이 파일이 선언하는 전역 (95개) ---
+/* --- 이 파일이 선언하는 전역 (100개) ---
    edJoy, ED_JOY_R, edJoyEl, edJoySyncMode, edJoySetMode, edJoyTrack
    edJoyRelease, v58EditorTick, v58WireEditorJoy, customMaps, zoneCustom, zoneHideDefaults
    v39Seq, editorState, TILE_TW, PROP_CW, TILE_PROP_KEYS, TOTEM_KEYS
@@ -26,7 +26,8 @@
    drawEditorOverlay, drawEditorSelection, v39El, v39Toast, v39SyncZoneLabel, v39SyncHideBtn
    v39SetHideDefaults, v39ToggleHideDefaults, v39SyncEditRow, v39Chip, v39BuildPalette, v39Export
    v39CopyExport, v39Reset, v39TapBadge, v39UnlockDev, v39WireEditorUI
-   TUNE_CHARS, TUNE_ANIM_LABEL, v638Tune, v638TuneAnims, v638TuneBuild, v638TuneSync, v638TuneSet
+   TUNE_CHARS, TUNE_ANIM_LABEL, v638Tune, v638TuneAnims, v638TuneRaw, v638TuneCharIndex, v638TuneFillChars
+   v638TuneFillAnims, v638TuneBuild, v638TuneCycle, v638TunePickKey, v638TunePickAnim, v638TuneSync, v638TuneSet
    v638TuneStep, v638TuneFlip, v638TuneReset, v638TuneCopy, v638TuneOpen, v638TuneClose, v638TuneWire
    ------------------------------------ */
     const edJoy = { x: 0, y: 0, active: false, id: null, mode: "cam", moving: false, lastWarn: 0, presses: 0 };
@@ -1228,27 +1229,81 @@
       const row = CHAR_SPRITE_TUNE[key];
       return (row && row[anim]) ? row[anim] : null;
     }
-    function v638TuneChip(label, active, dirty) {
-      return "<button type=\"button\" class=\"tp-chip" + (active ? " active" : "") +
-        (dirty ? " dirty" : "") + "\">" + label + "</button>";
+    // [v63.9.1] 가로로 길게 잘리던 칩 나열 → [◀] [<select>] [▶]
+    //   v63.8 은 캐릭터 18종·동작을 가로로 늘어놓은 칩이었는데, 전역 `* { touch-action: none; }` 와
+    //   문서 touchmove 가드가 패널 안 스크롤을 막아 모바일 가로(780×310)에서 오른쪽 끝
+    //   (18번째 시트·마지막 동작)에 손이 닿지 않았다. 드롭다운 목록은 OS 가 그려 주므로
+    //   잘림 없이 전부 고를 수 있고, 화살표는 끝에서 처음으로 되돌아오며 한 칸씩 돈다.
+    function v638TuneCharIndex(key) {
+      const k = key || v638Tune.key;
+      const i = TUNE_CHARS.findIndex((c) => c.key === k);
+      return i < 0 ? 0 : i;
     }
-    function v638TuneBuild() {
-      const charsEl = v39El("tp-chars"), animsEl = v39El("tp-anims");
-      if (!charsEl || !animsEl) return;
+    function v638TuneFillChars() {
+      const sel = v39El("tp-char");
+      if (!sel) return;
       let html = "";
       TUNE_CHARS.forEach((c) => {
-        const dirty = !!CHAR_SPRITE_TUNE[c.key];
-        html += v638TuneChip(c.name, c.key === v638Tune.key, dirty).replace("<button", "<button data-k=\"" + c.key + "\"");
+        html += "<option value=\"" + c.key + "\">" + c.name +
+          (CHAR_SPRITE_TUNE[c.key] ? " •" : "") + "</option>";
       });
-      charsEl.innerHTML = html;
+      sel.innerHTML = html;
+    }
+    function v638TuneFillAnims() {
+      const sel = v39El("tp-anim");
+      if (!sel) return;
       const anims = v638TuneAnims();
       if (anims.indexOf(v638Tune.anim) < 0) v638Tune.anim = anims[0];
-      let html2 = "";
+      let html = "";
       anims.forEach((a) => {
-        html2 += v638TuneChip(TUNE_ANIM_LABEL[a] || a, a === v638Tune.anim, !!v638TuneRaw(v638Tune.key, a))
-          .replace("<button", "<button data-a=\"" + a + "\"");
+        html += "<option value=\"" + a + "\">" + (TUNE_ANIM_LABEL[a] || a) +
+          (v638TuneRaw(v638Tune.key, a) ? " •" : "") + "</option>";
       });
-      animsEl.innerHTML = html2;
+      sel.innerHTML = html;
+    }
+    function v638TuneBuild() {
+      v638TuneFillChars();
+      v638TuneFillAnims();
+      const cs = v39El("tp-char"), as = v39El("tp-anim");
+      if (cs) {
+        cs.value = v638Tune.key;
+        if (cs.classList) cs.classList.toggle("dirty", !!CHAR_SPRITE_TUNE[v638Tune.key]);
+      }
+      if (as) {
+        as.value = v638Tune.anim;
+        if (as.classList) as.classList.toggle("dirty", !!v638TuneRaw(v638Tune.key, v638Tune.anim));
+      }
+    }
+    // ◀▶ — 목록을 한 칸씩. 첫 항목에서 ◀ 을 누르면 마지막으로, 마지막에서 ▶ 을 누르면 첫 항목으로
+    function v638TuneCycle(which, dir) {
+      const d = dir < 0 ? -1 : 1;
+      if (which === "anim") {
+        const list = v638TuneAnims();
+        if (!list.length) return null;
+        let i = list.indexOf(v638Tune.anim);
+        if (i < 0) i = 0;
+        v638Tune.anim = list[(i + d + list.length) % list.length];
+      } else {
+        const n = TUNE_CHARS.length;
+        v638Tune.key = TUNE_CHARS[(v638TuneCharIndex() + d + n) % n].key;
+        v638Tune.anim = v638TuneAnims()[0] || "idle";
+      }
+      v638TuneSync();
+      return { key: v638Tune.key, anim: v638Tune.anim };
+    }
+    // 드롭다운에서 고른 값 (change)
+    function v638TunePickKey(key) {
+      if (!key || !TUNE_CHARS.some((c) => c.key === key)) return null;
+      v638Tune.key = key;
+      v638Tune.anim = v638TuneAnims()[0] || "idle";
+      v638TuneSync();
+      return { key: v638Tune.key, anim: v638Tune.anim };
+    }
+    function v638TunePickAnim(anim) {
+      if (!anim || v638TuneAnims().indexOf(anim) < 0) return null;
+      v638Tune.anim = anim;
+      v638TuneSync();
+      return { key: v638Tune.key, anim: v638Tune.anim };
     }
     function v638TuneSync() {
       v638TuneBuild();
@@ -1265,12 +1320,6 @@
         let n = 0;
         Object.keys(CHAR_SPRITE_TUNE).forEach((k) => { n += Object.keys(CHAR_SPRITE_TUNE[k]).length; });
         cntEl.textContent = n ? n + "칸 조정" : "기본값";
-      }
-      // 고른 칩이 보이게 가로 스크롤만 맞춘다
-      const animsEl = v39El("tp-anims");
-      if (animsEl) {
-        const act = animsEl.querySelector(".tp-chip.active");
-        if (act && animsEl.scrollTo) animsEl.scrollTo({ left: Math.max(0, act.offsetLeft - 36), behavior: "smooth" });
       }
     }
     function v638TuneSet(patch) {
@@ -1380,24 +1429,25 @@
       on("tp-flip", () => v638TuneFlip());
       on("tp-reset", () => v638TuneReset());
       on("tp-copy", () => v638TuneCopy());
-      const charsEl = v39El("tp-chars"), animsEl = v39El("tp-anims");
-      if (charsEl) {
-        charsEl.addEventListener("click", (e) => {
-          const t = e && e.target;
-          const k = t && t.getAttribute ? t.getAttribute("data-k") : null;
-          if (!k) return;
-          v638Tune.key = k;
-          v638Tune.anim = v638TuneAnims()[0] || "idle";
-          v638TuneSync();
-        });
-      }
-      if (animsEl) {
-        animsEl.addEventListener("click", (e) => {
-          const t = e && e.target;
-          const a = t && t.getAttribute ? t.getAttribute("data-a") : null;
-          if (!a) return;
-          v638Tune.anim = a;
-          v638TuneSync();
+      // [v63.9.1] ◀▶ 순환 + 드롭다운 선택
+      on("tp-char-prev", () => v638TuneCycle("char", -1));
+      on("tp-char-next", () => v638TuneCycle("char", 1));
+      on("tp-anim-prev", () => v638TuneCycle("anim", -1));
+      on("tp-anim-next", () => v638TuneCycle("anim", 1));
+      const charSel = v39El("tp-char"), animSel = v39El("tp-anim");
+      if (charSel) charSel.addEventListener("change", (e) => {
+        if (!v638TunePickKey(e && e.target ? e.target.value : null)) v638TuneSync();
+      });
+      if (animSel) animSel.addEventListener("change", (e) => {
+        if (!v638TunePickAnim(e && e.target ? e.target.value : null)) v638TuneSync();
+      });
+      // [v63.9.1] 패널 안 조작이 뒤쪽 캔버스(이동 패드·에디터 포인터)로 새지 않게 막는다.
+      //   문서·캔버스에 달린 pointerdown 리스너가 패널 터치를 받으면 캐릭터가 같이 움직인다.
+      //   preventDefault 는 쓰지 않는다 — 버튼 클릭과 드롭다운 열림을 막기 때문(SPEC v63.9.1).
+      const panel = v39El("tune-panel");
+      if (panel) {
+        ["pointerdown", "touchstart", "touchmove"].forEach((ev) => {
+          panel.addEventListener(ev, (e) => { if (e && e.stopPropagation) e.stopPropagation(); }, { passive: true });
         });
       }
       const tt = v39El("tune-toggle");

@@ -43,12 +43,16 @@
           idle: { indices: [0, 1, 2, 3], fps: 5, loop: true },
           walk: { indices: [8, 9, 10, 11, 12], fps: 14, loop: true },
           run: { indices: [16, 17, 18, 19, 20, 21, 22, 23], fps: 11, loop: true },
-          attack1: { indices: [40, 41, 42, 43], fps: 10, loop: false },
+          // [v63.10.2.1] 🐯 43번 컷 제외 — 시트 원화에서 이 컷만 인물이 다른 컷의 57% 크기로
+          //   작게 그려져 있다(실측: 40·41·42 = 202px · 43 = 134px · 서기 235px).
+          //   평타 1타·하단 다리걸기의 **마지막 컷**이라 매번 그 작은 자세로 끝나
+          //   "캐릭터가 작아지며 하단베기가 나온다"로 보였다. 원화는 그대로 두고 시퀀스에서만 뺀다.
+          attack1: { indices: [40, 41, 42], fps: 10, loop: false },
           attack2: { indices: [48, 49, 50, 51], fps: 10, loop: false },
           attack3: { indices: [56, 57, 58, 59], fps: 10, loop: false },
           attack4: { indices: [56, 57, 58, 59], fps: 10, loop: false },
           kick: { indices: [56, 57, 58, 59], fps: 9, loop: false },
-          sweep: { indices: [40, 41, 42, 43], fps: 9, loop: false },
+          sweep: { indices: [40, 41, 42], fps: 9, loop: false },   // [v63.10.2.1] 43번 컷 제외
           headbutt: { indices: [48, 49, 50], fps: 8, loop: false },
           headbuttKick: { indices: [48, 49, 56, 57], fps: 9, loop: false },
           // [v58.6] 점프 — 공중에서는 땅에 웅크린 0·5번 컷을 쓰지 않는다 (vz 로 상승/정점/하강)

@@ -23,17 +23,17 @@
       // [v35] 스킬 모션도 fps를 1.4~1.5배 낮춰 한 동작이 또렷하게 보이도록 (묵직한 손맛)
       // [v58.5] 강찬 — 새 시트 9행: 1 대기 · 2 걷기 · 3 달리기 · 4 점프 · 5 점프 발차기
       //   6 공격1(발도 횡베기) · 7 공격2(내려치기) · 8 공격3(회전 하이킥) · 9 피격·기상
-      kc_a1:  { row: 5, frames: [40, 41, 42, 43],             fps: 10, fx: "headbutt" },
+      kc_a1:  { row: 5, frames: [40, 41, 42],                fps: 10, fx: "headbutt" },   // [v63.10.2.1] 43 제외(작은 컷)
       kc_a6:  { row: 7, frames: [57, 58, 59],                 fps: 11, fx: "chainKick" },
       kc_a2:  { row: 7, frames: [56, 57, 58],                 fps: 9, fx: "legSweep" },
       kc_a4:  { row: 7, frames: [56, 57, 58, 59],             fps: 10, fx: "whirlKick" },
       kc_a3:  { row: 5, frames: [40, 41, 42],                 fps: 10, fx: "drawSlash" },
       kc_a5:  { row: 6, frames: [48, 49, 50, 51],             fps: 8, fx: "tigerRoar" },
       kc_a7:  { row: 3, frames: [24, 25, 26, 27],             fps: 10, fx: "mantleSlam" },
-      kc_a8:  { row: 5, frames: [41, 42, 43],                 fps: 10, fx: "beastCharge" },
+      kc_a8:  { row: 5, frames: [41, 42],                     fps: 10, fx: "beastCharge" },   // [v63.10.2.1] 43 제외
       kc_a9:  { row: 6, frames: [49, 50, 51],                 fps: 8, fx: "crossWave" },
       kc_a10: { row: 7, frames: [56, 58, 59],                 fps: 7, fx: "tigerDescend" },
-      kc_charge: { row: 5, frames: [40, 43],                  fps: 12, fx: "crescent" },
+      kc_charge: { row: 5, frames: [40],                      fps: 12, fx: "crescent" },   // [v63.10.2.1] 43 제외(차지 자세가 작은 컷으로 끝나던 원인)
       // [v58.9] 새 시트 — 2 공격1(교차 X베기) · 3 공격2(회오리) · 4 공격3(도약 덤블링 내려찍기) · 5 공격4(돌진 찔러베기)
       sr_a1:  { row: 2, frames: [16, 17, 18, 19, 20],     fps: 12, fx: "xFlash" },
       sr_a4:  { row: 3, frames: [24, 25, 26, 27, 28, 29], fps: 10, fx: "robeWhirl" },

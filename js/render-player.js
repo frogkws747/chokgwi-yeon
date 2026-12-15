@@ -155,30 +155,32 @@
 
     // ═══════════════════════════════════════════════════════════════════════
     // [v63.8] 🎬 3/4 시점 시전 시트 격리 — 강찬이 주문을 외우는 1초 동안(kangchan_cast)
-    //   화면 가운데만 남기고 가장자리를 어둡게 누른다. 이 시트만 정면 3/4 각도라
-    //   옆모습 전투 컷 사이에 섮이면 어색했는데, 이제 '컷인' 한 장면으로 읽힌다.
-    //   0.18초 페이드 인 → 유지 → 마지막 0.28초 페이드 아웃. 그라디언트는 크기별로 캐싱한다.
+    //   화면을 살짝 눌러 어둡게 하고 위아래에 검은 띠를 넣는다. 이 시트만 정면 3/4 각도라
+    //   옆모습 전투 컷 사이에 섞이면 어색했는데, 이제 '컷인' 한 장면으로 읽힌다.
+    //   0.18초 페이드 인 → 유지 → 마지막 0.28초 페이드 아웃. 띠는 밀려 들어오고 빠진다.
     // ═══════════════════════════════════════════════════════════════════════
     function drawCastCutinShade(x, y, s) {
       if (typeof YIGI === "undefined" || typeof yigi === "undefined") return;
       const passed = Math.max(0, YIGI.castTime - yigi.cast);         // 경과(초)
       const k = Math.min(1, passed / 0.18) * Math.min(1, Math.max(0, yigi.cast) / 0.28);
       if (k <= 0.01) return;
-      const sc = (typeof s === "number" && s > 0) ? s : 1;
-      const R = Math.min(340, Math.round(168 * sc));
-      const cy = y - 72 * sc;
-      const g = cachedGrad("castshade" + R, () => {
-        const gg = ctx.createRadialGradient(0, 0, R * 0.34, 0, 0, R);
-        gg.addColorStop(0, "rgba(6,9,18,0)");
-        gg.addColorStop(0.55, "rgba(6,9,18,0.34)");
-        gg.addColorStop(1, "rgba(6,9,18,0.72)");
-        return gg;
-      });
+      // 화면 좌표 — drawPlayer 는 카메라 변환 안에서 그리므로 cameraX/Y 만큼 되돌려 잡는다
+      const cx = state.cameraX, cy = state.cameraY, W = canvas.width, H = canvas.height;
+      const bar = Math.round(92 * Math.min(1, k * 1.2));             // 위아래 검은 띠가 밀려 들어온다(HUD 아래까지)
       ctx.save();
-      ctx.globalAlpha = k;
-      ctx.translate(x, cy);
-      ctx.fillStyle = g;
-      ctx.fillRect(-R, -R, R * 2, R * 2);
+      // 1) 화면 전체를 살짝 눌러 일반 전투 컷과 분리
+      ctx.fillStyle = "rgba(6,9,18," + (0.36 * k).toFixed(3) + ")";
+      ctx.fillRect(cx, cy, W, H);
+      // 2) 위·아래 띠 — 컷인 프레임 (가장자리가 곧은 것이 이 연출의 문법이다)
+      if (bar > 0) {
+        ctx.fillStyle = "rgba(4,6,12," + (0.88 * k).toFixed(3) + ")";
+        ctx.fillRect(cx, cy, W, bar);
+        ctx.fillRect(cx, cy + H - bar, W, bar);
+        // 금빛 테 — 어두운 밤 배경에서도 '컷인'임이 읽히게 (게임 UI 의 금테와 같은 색)
+        ctx.fillStyle = "rgba(251,191,36," + (0.42 * k).toFixed(3) + ")";
+        ctx.fillRect(cx, cy + bar - 1, W, 1);
+        ctx.fillRect(cx, cy + H - bar, W, 1);
+      }
       ctx.restore();
     }
 

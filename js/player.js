@@ -459,6 +459,8 @@
     //   대화창(#cutscene)은 state.mode === "dialogue" 로 이미 걸러지므로 여기 넣지 않는다
     //   (컷신 클래스가 남아 있을 때 Space 공격이 영영 막히는 것을 막는다)
     function pcUiBlocked() {
+      if (typeof editorState !== "undefined" && editorState.on) return true;   // DEV 맵 에디터 중에는 공격·상호작용을 막는다
+      if (document.body && document.body.classList && document.body.classList.contains("tuning")) return true;   // DEV 튜닝 패널
       return !!document.querySelector(".full-modal.open, #pf-film.on, #reset-confirm.open, #start-modal.active, #prologue-overlay.on");
     }
     window.addEventListener("keydown", (e) => {

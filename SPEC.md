@@ -34,7 +34,7 @@
 | 특수기 | `K` / `X` | **`T`** (`pressHeavyOrSpecial()` — ↓ 다리걸기 · ↑ 반격 · 공중 발차기) |
 | 상호작용 | `F` | **`F` 또는 `Enter`** (`NumpadEnter` 포함) — `state.mode === "playing"` 이고 `state.nearbyInteract` 가 있을 때만 |
 | 교대 | `Shift` / `Tab` | 그대로 |
-| 공격 입력 가드 | 없음(`onAttackPress` 는 keydown 마다) | **`pcUiBlocked()`** — 모달(`.full-modal.open`)·프리로드 필름(`#pf-film.on`)·초기화 확인(`#reset-confirm.open`)·타이틀(`#start-modal.active`)·프롤로그(`#prologue-overlay.on`)일 때는 공격·상호작용 입력을 게임으로 보내지 않는다. 대화창은 `state.mode === "dialogue"` 로 걸러 **`Space`/`Enter` 가 다음 대사만** 넘긴다 |
+| 공격 입력 가드 | 없음(`onAttackPress` 는 keydown 마다) | **`pcUiBlocked()`** — 모달(`.full-modal.open`)·프리로드 필름(`#pf-film.on`)·초기화 확인(`#reset-confirm.open`)·타이틀(`#start-modal.active`)·프롤로그(`#prologue-overlay.on`)·DEV 에디터(`editorState.on`)·DEV 튜닝 패널(`body.tuning`)일 때는 공격·상호작용 입력을 게임으로 보내지 않는다. 대화창은 `state.mode === "dialogue"` 로 걸러 **`Space`/`Enter` 가 다음 대사만** 넘긴다 |
 | 대화 닫기 직후 | — | 대화를 닫은 `Enter` 는 그 입력을 소모한다(`justPressed[e.code] = false`) — 다음 프레임에 같은 키가 상호작용으로 다시 먹지 않는다 |
 | 캔버스 `[F]` 배지 | 없음 | `state.mode === "playing"` + `state.nearbyInteract` 일 때 **주인공 머리 위**(`y − z − 238×zoneDepth − 20`)에 34×24 배지 — 어두운 판 + 노란 테두리(은은한 맥동) + `[F]`. **DOM `#interact-prompt` 는 그대로** 함께 뜬다 |
 | 모바일 | 5버튼(공격·스킬1·스킬2·점프·회피) | **그대로** — 버튼 추가·삭제 없음, `--ui-s` 배율(780×310 에서 0.58)도 그대로 |

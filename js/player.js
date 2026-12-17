@@ -7,13 +7,13 @@
  * 원본 v63.4 단일 HTML을 기능 변경 없이 잘라 옮긴 파일이다.
  * ========================================================================= */
 
-/* --- 이 파일이 선언하는 전역 (69개) ---
+/* --- 이 파일이 선언하는 전역 (70개) ---
    COMMAND_ARTS, COMMAND_ORDER, COMMAND_LABEL, COMMAND_DESC, cmdLog, lastJoyToken
    lastTapDir, lastCommandArt, heldUp, heldDown, JOY_OCT, joyQuantize
    recordToken, clearCommandLog, matchDoubleRight, matchDownRight, matchUpTap, matchQuarterCircle
    matchDoubleUp, resolveLightCommand, resolveHeavyCommand, hitFrontArc, runCommandArt, startParry
    startSaeryeongCounter, tryParry, counterAttack, startRunAttack, updateRunState, spawnRunDust
-   updateRunDust, keys, justPressed, joyVec, ATTACK_KEYS, DIR_KEYS
+   updateRunDust, keys, justPressed, joyVec, ATTACK_KEYS, DIR_KEYS, pcUiBlocked
    attackTapPending, DODGE_TIME, DODGE_SPEED, DODGE_IFRAME, DODGE_CD, DODGE_FRAMES
    startDodge, onAttackPress, onAttackRelease, PAD_RADIUS, padLayer, padRing
    padDot, padId, padBlocked, padShow, padTrack, padRelease
@@ -61,14 +61,14 @@
 
     // 상·하는 ±50° 넓게 인식 — 살짝 비스듬히 밀어도 안 씹히게
     function heldUp() {
-      if (keys["KeyW"] || keys["ArrowUp"]) return true;
+      if (keys["ArrowUp"]) return true;   // [v63.10.3] 방향키 전용 — W 는 스킬2 로 돌아갔다
       const d = Math.hypot(joyVec.x, joyVec.y);
       if (d < JOY_DEADZONE) return false;
       const deg = (Math.atan2(joyVec.y, joyVec.x) * 180) / Math.PI;
       return deg <= -40 && deg >= -140;
     }
     function heldDown() {
-      if (keys["KeyS"] || keys["ArrowDown"]) return true;
+      if (keys["ArrowDown"]) return true;   // [v63.10.3] 방향키 전용 — S 는 이동에서 뺐다
       const d = Math.hypot(joyVec.x, joyVec.y);
       if (d < JOY_DEADZONE) return false;
       const deg = (Math.atan2(joyVec.y, joyVec.x) * 180) / Math.PI;
@@ -406,17 +406,17 @@
     const keys = {};
     let justPressed = {};
     const joyVec = { x: 0, y: 0, active: false, touchId: null };
-    const ATTACK_KEYS = ["KeyJ", "KeyZ"];   // [v25] 누르고 있으면 모으기, 짧게 누르면 4연타
-    // [v36] 방향키·WASD도 조이스틱과 같은 8방 토큰으로 기록한다
+    // [v63.10.3] PC 공격은 Space 하나 — 누르고 있으면 모으기(차지), 짧게 누르면 4연타 (KeyJ·KeyZ 제거)
+    const ATTACK_KEYS = ["Space"];
+    // [v63.10.3] 이동은 방향키 전용 — WASD 는 이동에서 완전히 뺐다(W=스킬2). 조이스틱과 같은 8방 토큰으로 기록한다
     const DIR_KEYS = {
-      ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
-      KeyA: { x: -1, y: 0 }, KeyD: { x: 1, y: 0 }, KeyW: { x: 0, y: -1 }, KeyS: { x: 0, y: 1 }
+      ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }
     };
     // [v35] 공격 버튼을 놓는 순간의 처리 — 모션 중이라 기 모으기가 막혔어도 입력을 버리지 않는다
     let attackTapPending = false;
     // ═══════════════════════════════════════════════════════════════════════
     // [v63.1] 🌀 회피 — 바라보는 방향으로 고속 이동, 그동안 무적.
-    //   쿨 1.5초. 넘어짐·피격·시전·공중에서는 못 쓴다. 버튼(오른쪽 아래) 또는 C/L.
+    //   쿨 1.5초. 넘어짐·피격·시전·공중에서는 못 쓴다. 버튼(오른쪽 아래) 또는 [v63.10.3] E.
     // [v63.2] 0.30 → 0.36초: 6컷(출발·돌진·베며 돌진·그림자 대시·착지·마무리)이
     //   18fps 로 0.05초씩 스쳐 '순간이동'처럼 보이던 것을 16.7fps 로 고르게 편다.
     //   무적은 대시가 끝난 뒤까지 남도록 0.38초(> DODGE_TIME).
@@ -455,15 +455,31 @@
       else pressLightAttack();                              // 모으기가 막힌 상황 → 다음 타를 버퍼에 담는다
     }
 
+    // [v63.10.3] PC 입력 가드 — 모달·프롤로그·타이틀이 떠 있으면 공격·상호작용 입력을 게임으로 넘기지 않는다
+    //   대화창(#cutscene)은 state.mode === "dialogue" 로 이미 걸러지므로 여기 넣지 않는다
+    //   (컷신 클래스가 남아 있을 때 Space 공격이 영영 막히는 것을 막는다)
+    function pcUiBlocked() {
+      return !!document.querySelector(".full-modal.open, #pf-film.on, #reset-confirm.open, #start-modal.active, #prologue-overlay.on");
+    }
     window.addEventListener("keydown", (e) => {
+      // [v63.10.3] Ctrl(점프)은 preventDefault 하지 않는다 — 브라우저 필수 단축키(Ctrl+R·Ctrl+W·Ctrl+T·Ctrl+Shift+R)를 막지 않는다
       if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Tab"].includes(e.code)) e.preventDefault();
       const wasDown = !!keys[e.code];
       if (!wasDown) justPressed[e.code] = true;
       keys[e.code] = true;
       if (!wasDown && DIR_KEYS[e.code]) recordToken(DIR_KEYS[e.code]);   // [v36] 커맨드 히스토리
-      if (!wasDown && ATTACK_KEYS.indexOf(e.code) >= 0) onAttackPress();
+      // [v63.10.3] Space = 공격 — 'playing' 이고 모달·컷신이 없을 때만 모으기/연타로 보낸다
+      if (!wasDown && ATTACK_KEYS.indexOf(e.code) >= 0) {
+        if (state.mode === "playing" && !pcUiBlocked()) onAttackPress();
+        else attackTapPending = false;
+      }
       if (state.mode === "dialogue" && (e.code === "Space" || e.code === "Enter")) {
         showNextDialogueLine();
+        // 대화가 방금 닫혔으면 이 키 입력을 소모한다 — 다음 프레임에 같은 Enter 가 상호작용으로 다시 먹지 않게
+        justPressed[e.code] = false;
+      } else if (state.mode === "playing" && (e.code === "KeyF" || e.code === "Enter" || e.code === "NumpadEnter")) {
+        // 상호작용 키 — 버튼(#interact-prompt 등)이 포커스를 쥐고 있어도 Enter 가 엉뚱한 것을 누르지 않게 기본 동작만 막는다
+        if (state.nearbyInteract && !pcUiBlocked()) e.preventDefault();
       }
     });
     window.addEventListener("keyup", (e) => {

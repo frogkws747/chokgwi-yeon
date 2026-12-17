@@ -75,7 +75,7 @@
       <button id="ms-bar-close" class="ms-item close" type="button" aria-label="메뉴 닫기">✕</button>
     </div>
     <div id="ms-sub" aria-hidden="true">
-      <div class="menu-head"><span>착귀갑사-연</span><span class="ver-badge" title="빌드 버전">[v63.10.2.1]</span></div>
+      <div class="menu-head"><span>착귀갑사-연</span><span class="ver-badge" title="빌드 버전">[v63.10.3]</span></div>
       <button id="sound-toggle" class="menu-item" type="button">소리 ON</button>
       <!-- [v63.8.1] ⛶ 전체화면 — 폰 가로에서 주소창·툴바를 걷어내고 화면을 가득 채운다 (가로 고정 시도) -->
       <button id="fullscreen-toggle" class="menu-item" type="button">⛶ 전체화면 <em>가로 고정</em></button>
@@ -85,7 +85,9 @@
       <button id="reset-game" class="menu-item danger" type="button">🗑️ 새 게임 (초기화) <em>자동 저장 삭제</em></button>
       <div class="menu-help">
         왼쪽 필드를 짚고 끌면 이동(끝까지 밀면 <b>달리기</b>) · <b>HUD 카드를 톡 = 교대</b> · <b>↓+공격</b>=다리걸기 · <b>↑↑+공격</b>=반격<br/>
-        <span class="cmd-chip"><b>↓↘→</b>+공격 이기어검(강찬)</span> <span class="cmd-chip"><b>→→</b>+공격 돌진</span> <span class="cmd-chip"><b>↓→</b>+공격 검기</span> <span class="cmd-chip"><b>→→</b>+스킬 오의</span>
+        <span class="cmd-chip"><b>↓↘→</b>+공격 이기어검(강찬)</span> <span class="cmd-chip"><b>→→</b>+공격 돌진</span> <span class="cmd-chip"><b>↓→</b>+공격 검기</span> <span class="cmd-chip"><b>→→</b>+스킬 오의</span><br/>
+        <b>PC</b> — 방향키 이동 · <b>Space</b> 공격(길게=검기) · <b>Ctrl</b> 점프 · <b>Q</b>/<b>W</b> 스킬1·2<br/>
+        <b>E</b> 회피 · <b>R</b> 이기어검 · <b>T</b> 특수 · <b>F</b>/<b>Enter</b> 상호작용 · <b>Shift</b>/<b>Tab</b> 교대
       </div>
       <button id="menu-close" class="menu-item close" type="button">닫기</button>
     </div>
@@ -387,9 +389,9 @@
   <script src="js/enemies.js?v=63.9.1"></script>
   <script src="js/skills.js?v=63.10.2"></script>
   <script src="js/ui.js?v=63.9.1"></script>
-  <script src="js/player.js?v=63.10.1"></script>
+  <script src="js/player.js?v=63.10.3"></script>   <!-- [v63.10.3] PC 키 개편 — 방향키 이동·Space 공격·Ctrl 점프·QWERT · F 상호작용 -->
   <script src="js/combat.js?v=63.10.1"></script>
-  <script src="js/update.js?v=63.10.1"></script>
+  <script src="js/update.js?v=63.10.3"></script>
   <script src="js/background.js?v=63.9.1"></script>
   <script src="js/props.js?v=63.9.1"></script>
   <script src="js/render-world.js?v=63.9.1"></script>
@@ -399,7 +401,7 @@
   <script src="js/render-player.js?v=63.9.1"></script>
   <script src="js/render-enemy.js?v=63.10.1"></script>
   <script src="js/vfx.js?v=63.10.2"></script>   <!-- [v63.10.2] 평타·무공 검궤 오버레이 OFF (시트 자체 검궤 사용) -->
-  <script src="js/draw.js?v=63.10.1"></script>
+  <script src="js/draw.js?v=63.10.3"></script>   <!-- [v63.10.3] 캔버스 근접 [F] 상호작용 배지 -->
   <script src="js/prologue.js?v=63.9.1"></script>
   <script src="js/editor.js?v=63.9.1"></script>
   <script src="js/main.js?v=63.9.1"></script>

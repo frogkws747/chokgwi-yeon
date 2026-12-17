@@ -143,6 +143,28 @@
       drawSlashArcs();
       drawImpactFx();
 
+      // [v63.10.3] 💬 근접 상호작용 배지 — 가까이 가면 주인공 머리 위에 작은 [F] (PC 유도, DOM #interact-prompt 는 그대로)
+      if (state.mode === "playing" && state.nearbyInteract && !editorState.on) {
+        const heroDep = zoneDepth(player.y);
+        const bx = Math.round(player.x);
+        const by = Math.round(player.y - player.z - 238 * heroDep - 20);
+        const pulse = 0.5 + 0.5 * Math.sin(state.animTime * 5.2);
+        ctx.save();
+        ctx.fillStyle = "rgba(9, 11, 18, 0.82)";
+        ctx.strokeStyle = `rgba(253, 224, 71, ${(0.55 + pulse * 0.45).toFixed(2)})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.roundRect(bx - 17, by - 12, 34, 24, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#fef3c7";
+        ctx.font = "900 15px 'Malgun Gothic', sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("[F]", bx, by + 1);
+        ctx.restore();
+      }
+
       drawDrops();
 
       projectiles.forEach((p) => {

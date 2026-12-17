@@ -2,7 +2,11 @@
 
 > 이 문서는 피클·제미나이·챗GPT 등 **여러 AI와 사람이 같은 저장소를 함께 고칠 때 지키는 공용 규칙**이다.
 > 코드를 고치기 전에 이 문서를 끝까지 읽고, 고친 뒤에는 아래 「검수 체크리스트」를 그대로 밟는다.
-> 기준 판: **`[v63.10.2.1]`**(2026-12-16). v63.10.2 의 연타 시계·검궤 정리는 그대로 두고,
+> 기준 판: **`[v63.10.3]`**(2026-12-17). **PC 키 개편** 판이다 — 이동은 방향키 전용, 공격/차지는 `Space`,
+> 점프는 `Ctrl`, 스킬은 `Q/W/E/R/T`, 상호작용은 `F`/`Enter`. 가까이 가면 캔버스 주인공 머리 위에
+> 작은 **`[F]` 배지**가 뜬다. 모바일 5버튼·차지 임계값(0.38초)·손맛·연출 수치는 v63.10.2.1 그대로다.
+> 아래 「v63.10.3 변경 요약」 참고.
+> (이하 v63.10.2.1 설명) v63.10.2 의 연타 시계·검궤 정리는 그대로 두고,
 > 강찬 시트 **43번 컷(원화 자체가 다른 컷의 57% 크기로 작게 그려진 하단베기)** 을 **모든 시퀀스에서 제외**한 판이다.
 > 그 컷이 평타 1타·다리걸기의 **마지막 컷**이라 매번 그 작은 자세로 끝나 "캐릭터가 작아진다"로 보였다.
 > 원화(WebP)는 손대지 않았고, 아래 「v63.10.2.1 변경 요약」 참고.
@@ -13,7 +17,52 @@
 
 ---
 
-## 0-0. v63.10.2.1 변경 요약 (2026-12-16)
+## 0-0. v63.10.3 변경 요약 (2026-12-17)
+
+**PC 키 개편 판.** 키보드 조작을 격투게임식으로 다시 배치했다. 게임 규칙·좌표·저장 형식·에셋·
+손맛(v63.9)·연출(v63.10~v63.10.2.1) 수치는 **하나도 건드리지 않았다** — 바뀐 것은 **입력 배정**과
+**상호작용 안내 표시** 둘뿐이다.
+
+| 항목 | v63.10.2.1 | v63.10.3 |
+|---|---|---|
+| 이동 | 방향키 + `WASD` | **방향키 전용** (`ArrowLeft/Right/Up/Down`) — `DIR_KEYS`·`update()` 이동·`heldUp()`/`heldDown()` 에서 `KeyW/A/S/D` 제거 |
+| 공격·차지 검기 | `J` / `Z` (`ATTACK_KEYS`) | **`Space`** 하나 — 누르고 있으면 모으기, 떼면 차지(0.38초↑) 또는 4연타 |
+| 점프 | `Space` | **`Ctrl`**(`ControlLeft`·`ControlRight`) — `preventDefault` 하지 않아 `Ctrl+R`·`Ctrl+W`·`Ctrl+T`·`Ctrl+Shift+R` 같은 브라우저 단축키를 막지 않는다 |
+| 스킬 1 / 2 | `Q` / `E` | **`Q` / `W`** (`castComboSlot(0)` / `castComboSlot(1)`) — `W` 가 더 이상 위쪽 이동이 아니라 스킬2 |
+| 회피 | `C` / `L` | **`E`** (`startDodge()`) |
+| 이기어검술 | `R` | `R` 그대로 (`castYiGiSword()`, 강찬 전용) |
+| 특수기 | `K` / `X` | **`T`** (`pressHeavyOrSpecial()` — ↓ 다리걸기 · ↑ 반격 · 공중 발차기) |
+| 상호작용 | `F` | **`F` 또는 `Enter`** (`NumpadEnter` 포함) — `state.mode === "playing"` 이고 `state.nearbyInteract` 가 있을 때만 |
+| 교대 | `Shift` / `Tab` | 그대로 |
+| 공격 입력 가드 | 없음(`onAttackPress` 는 keydown 마다) | **`pcUiBlocked()`** — 모달(`.full-modal.open`)·프리로드 필름(`#pf-film.on`)·초기화 확인(`#reset-confirm.open`)·타이틀(`#start-modal.active`)·프롤로그(`#prologue-overlay.on`)일 때는 공격·상호작용 입력을 게임으로 보내지 않는다. 대화창은 `state.mode === "dialogue"` 로 걸러 **`Space`/`Enter` 가 다음 대사만** 넘긴다 |
+| 대화 닫기 직후 | — | 대화를 닫은 `Enter` 는 그 입력을 소모한다(`justPressed[e.code] = false`) — 다음 프레임에 같은 키가 상호작용으로 다시 먹지 않는다 |
+| 캔버스 `[F]` 배지 | 없음 | `state.mode === "playing"` + `state.nearbyInteract` 일 때 **주인공 머리 위**(`y − z − 238×zoneDepth − 20`)에 34×24 배지 — 어두운 판 + 노란 테두리(은은한 맥동) + `[F]`. **DOM `#interact-prompt` 는 그대로** 함께 뜬다 |
+| 모바일 | 5버튼(공격·스킬1·스킬2·점프·회피) | **그대로** — 버튼 추가·삭제 없음, `--ui-s` 배율(780×310 에서 0.58)도 그대로 |
+| 차지 임계값 | `CHARGE_THRESHOLD 0.38` | **그대로**(PC `Space` 홀드·모바일 `#btn-atk` 홀드 동일) |
+| 메뉴 도움말 | 터치·커맨드 안내만 | `☰ → ⚙️ 기타` 아래에 **PC 키 두 줄** 추가(방향키·Space·Ctrl·Q/W·E·R·T·F/Enter·Shift) |
+| 배지·쿼리 | `[v63.10.2.1]` · `?v=63.10.2.1` | `[v63.10.3]` — **수정한 파일만**: `js/player.js` · `js/update.js` · `js/draw.js` · `index.html` |
+
+**실측(헤드리스 Chromium 1024×576 · 로컬 서버)**
+- 이동: `ArrowRight` **+80.5px** · `ArrowLeft` **−80.5px** · `ArrowUp` **−68.4px** · `ArrowDown` **+68.4px** / `KeyD`·`KeyA`·`KeyS` **0px**,
+  `KeyW` 는 **`moveVx`·`moveVy` 0 · `isMoving` false** (스킬2만 발동)
+- 공격: `Space` 탭 4회 → `kc1 → kc2 → kc3 → kc4` / **0.30초 홀드 = `kc1`(차지 아님)** · **0.42초 홀드 = `kc_charge` + 반달 검기 1발**
+- 점프: `Ctrl` → `z` 최대 **59px**, 착지 후 0 / `Space` 는 `z` 0(점프하지 않음)
+- 스킬: `Q` → `kc_a1`(skillActiveTimer 1.02s) · `W` → 특수 `kc_sweep`/`kc_headbutt_kick` · `E` → 회피 0.29s ·
+  `R` → 이기어검 시전 0.92s · `T` → `kc_headbutt_kick` · `Shift`·`Tab` → 강찬↔새령 교대
+- 상호작용: NPC 40px 앞에서 `nearbyInteract` 생성 → **`F`·`Enter` 모두 대화 열림**, 멀어지면 `nearbyInteract null` + 배지 사라짐
+- `[F]` 배지: 머리 위 120×80 영역에서 노란 픽셀 **219개**(배지 있음) / 대상이 없을 때 **0개** — 모바일 780×310 에서도 **201개**
+- 가드: 대화 중 `Space` 0.5초 홀드 → 공격 0·검기 0 / `#start-modal` 이 열린 상태에서 `Space` → 공격 0
+- 모바일: 버튼 5개(56·49·49·37·39px) · 무리 150×114(게임 상자 27.2%×36.7%) · 터치 탭 `kc1` · 터치 홀드 `kc_charge`+검기 1발 · 플로팅 패드 이동 정상
+- 회귀 없음: `__v638.anchorMath('kangchan',0/40)` **235.1 / 202.1px · scale 2.0625**, `footProbe` `footDy −1 · cxDy −1.1`,
+  `__v639.warpTable('kc1')` q0.32=0.32, `__v6310` caps·spec 그대로, `SKILL_MOTION.kc_a1 = [40,41,42]`(43 없음),
+  무공 시전 `arc 0 · arcSkipped 1`, `preview('kc_charge')` `arc 1`, 저장→새로고침→이어하기 정상,
+  **pageerror 0 · console error 0 · HTTP 4xx/5xx 0 · 평균 60.6fps**
+
+검수 훅: 새 전역은 `pcUiBlocked()` 하나(`js/player.js`). 기존 `__v636`·`__v637`·`__v638`·`__v6381`·`__v639`·`__v6310` 은 글자 그대로다.
+
+---
+
+## 0-1. v63.10.2.1 변경 요약 (2026-12-16)
 
 **작은 컷 제거 판.** 실기기(모바일 크롬)에서 호랑이 무공(`kc_a5`)을 연타하다 **마지막 타격 순간 캐릭터가
 작아지며 하단베기 자세**가 나오던 증상의 원인은 **강찬 시트 43번 컷의 원화**였다. 48~51(호랑이 컷)은 정상이고,
@@ -52,7 +101,7 @@
 
 ---
 
-## 0-1. v63.10.2 변경 요약 (2026-12-16)
+## 0-2. v63.10.2 변경 요약 (2026-12-16)
 
 **연타 버그 판.** 전진(이동 입력 유지) 상태에서 **호랑이 무공(kc_a5 호랑이 포효파)을 연타**하면
 낮게 웅크려 베는 첫 컷에 캐릭터가 붙어 있고 그 위로 330px 짜리 수묵 검궤가 겹겹이 덮여,
@@ -76,7 +125,7 @@
 
 ---
 
-## 0-2. v63.10.1 변경 요약 (2026-12-16)
+## 0-3. v63.10.1 변경 요약 (2026-12-16)
 
 **그림 판(2차).** v63.10 이 코드로 그리던 **두꺼운 네온 초승달 검궤**와 **뾰족한 다각형 별표(💥) 스파크**를 지우고,
 사용자가 만든 **수묵·불티 투명 WebP 시트 3장**(`assets/vfx/slash_kang.webp`·`slash_sae.webp`·`hit_impact.webp`)을
@@ -105,7 +154,7 @@
 
 ---
 
-## 0-3. v63.10 변경 요약 (2026-12-15)
+## 0-4. v63.10 변경 요약 (2026-12-15)
 
 **타격감 판(1차).** 때리는 맛을 화면으로 만든 판이다. 평타·특수·무공이 **실제로 휘두르는 순간**에 맞춰
 캐릭터 체급의 1.5~2배 크기 **초승달 검궤**가 그려지고, 맞은 적은 **경련 + 흰 플래시**로 튕기며,
@@ -136,7 +185,7 @@
 
 ---
 
-## 0-4. v63.9.1 변경 요약 (2026-12-15)
+## 0-5. v63.9.1 변경 요약 (2026-12-15)
 
 **DEV 도구 판.** 모바일 가로(780×310·844×390)에서 캐릭터 18종·동작 칩이 가로로 잘려 **오른쪽 끝 항목을 고를 수 없던 문제**를
 `[◀] [<select>] [▶]` 구조로 바꿔 없앴다. 손대지 않은 것: v63.9 이동 감속·공격 타이밍·히트스톱, v63.8.1 모바일 비율(`--ui-s`)·`⛶ 전체화면`·`100dvh`,
@@ -157,7 +206,7 @@ v63.7 `cave2` 보스방, `js/main.js`(따라서 `window.__v639` 검수 훅도 �
 
 ---
 
-## 0-5. v63.9 변경 요약 (2026-12-15)
+## 0-6. v63.9 변경 요약 (2026-12-15)
 
 **손맛(조작감) 판.** 걸음을 뗄 때 미끄러지는 짧은 마찰, 공격의 선딜→휘두름 프레임 대비,
 적에게 실제로 맞는 순간의 50ms 히트스톱을 넣었다. 좌표·저장 형식·화면 배치·에셋은 손대지 않았고,
@@ -182,7 +231,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-6. v63.8.1 변경 요약 (2026-12-15)
+## 0-7. v63.8.1 변경 요약 (2026-12-15)
 
 **폰을 가로로 눌렀을 때 화면을 가리던 HUD·버튼을 게임 상자 비율에 맞춰 줄이고, 주소창을 걷어낼 `⛶ 전체화면` 버튼을 넣은 판.**
 게임 규칙·좌표·저장 형식은 손대지 않았다. `1024×576` 이상(데스크톱·태블릿 가로)은 **v63.8 과 같은 크기·위치**다.
@@ -202,7 +251,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-7. v63.8 변경 요약 (2026-12-15)
+## 0-8. v63.8 변경 요약 (2026-12-15)
 
 **그림이 서는 자리(발바닥)와 그림자, 그리고 배율을 만질 수 있는 손잡이**를 정리한 판.
 게임 규칙·좌표·저장 형식은 손대지 않았고, v63.7 화면(특히 산적 소굴 두목 하강)은 그대로 보존했다.
@@ -236,7 +285,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-8. v63.7 변경 요약 (2026-12-15)
+## 0-9. v63.7 변경 요약 (2026-12-15)
 
 전라도 산적 소굴(중간보스방, `cave2`)만 **1024×576 한 화면 고정 방**으로 다시 짓고, 두목 산적이 계단 위에서
 작게 대기하다가 암전·대화가 끝난 뒤 계단을 걸어 내려오며 원근으로 커지는 연출을 넣은 판.
@@ -258,7 +307,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-9. v63.6 변경 요약 (2026-12-15)
+## 0-10. v63.6 변경 요약 (2026-12-15)
 
 사용자 지적 3건(동굴에 하늘·달이 보임 / 막 넘어갈 때 배경이 팝 하고 등장 / 첫 로딩이 무김)을 한 판에 고친 판.
 게임 규칙·좌표·저장 형식은 손대지 않았다.
@@ -281,7 +330,7 @@ v63.7 산적 소굴·v63.8 발바닥/그림자/튜닝 패널/시전 컷인·v63.
 
 ---
 
-## 0-10. 이전 판(v63.5) 변경 요약 (2026-12-15)
+## 0-11. 이전 판(v63.5) 변경 요약 (2026-12-15)
 
 첫 번째 안전 정리 — 그림을 미리 다 받아 두던 것을 '그 구역에 들어설 때'로 미루고, 파노라마가 이미 덮는
 지면·원경 채우기를 건너뛴 판. 게임 규칙·좌표·저장은 손대지 않았다.
@@ -355,9 +404,9 @@ chokgwi-yeon/
 | 11 | `js/enemies.js` | 요괴 정의(산적·귀신·구미호·도깨비)·스폰·드롭 | 285 | 26 |
 | 12 | `js/skills.js` | 무공 발동·스킬 연출·콤보 슬롯·커맨드 무공 이기어검 (+[v63.10.2] 연타 시 모션 시계 유지) | 1240 | 63 |
 | 13 | `js/ui.js` | 무공창·마을 상점·조선 10도 지도·메뉴 패널 | 415 | 13 |
-| 14 | `js/player.js` | 커맨드 무공 판정·키/터치 입력·이동·교대·기본 콤보·차지 (+[v63.10.1] 전진 스텝·숫자 상한) | 937 | 69 |
+| 14 | `js/player.js` | 커맨드 무공 판정·키/터치 입력·이동·교대·기본 콤보·차지 (+[v63.10.3] PC 키 개편·`pcUiBlocked`) | 953 | 70 |
 | 15 | `js/combat.js` | 타격 판정·피격·적 원거리 공격·적 특수기 (v63.10.1: 근접 별표 시트 제거) | 413 | 9 |
-| 16 | `js/update.js` | 게임 상태 갱신 1스텝(update) — 적 AI·충돌·이벤트 진행 (v63.10.1: 돌진 경계 보정) | 961 | 2 |
+| 16 | `js/update.js` | 게임 상태 갱신 1스텝(update) — 적 AI·충돌·이벤트 진행 (v63.10.3: PC 키 Q/W/E/R/T·Ctrl 점프·F/Enter) | 965 | 2 |
 | 17 | `js/background.js` | 계절 팔레트·바닥 타일·원경(파노라마)·지면·마을/필드 파노라마 | 677 | 38 |
 | 18 | `js/props.js` | 배경 구조물·포탈·폐가·소품·연기(ash)·월드 배경 조립 | 829 | 10 |
 | 19 | `js/render-world.js` | 봉인 호랑이·토템·NPC/주민/드롭 그리기·캐릭터 실루엣 | 544 | 17 |
@@ -367,7 +416,7 @@ chokgwi-yeon/
 | 23 | `js/render-player.js` | 원근(depth)·회피 잔상·플레이어 그리기 | 253 | 16 |
 | 24 | `js/render-enemy.js` | 적 스프라이트 그리기·적 탄막·검기/베기 이펙트·[v63.10] 적 경련/피격 플래시·[v63.10.1] 말풍선 상한 | 477 | 18 |
 | 25 | `js/vfx.js` | 전투 연출 — 수묵 시트 검궤/임팩트·참격선·스파크·충격파 링·카메라 펀치·암전 대비·전진 스텝·잔상 (+[v63.10.2] 평타·무공 검궤 오버레이 OFF) | 795 | 61 |
-| 26 | `js/draw.js` | 한 프레임 렌더 순서(draw) — 배경→구조물→캐릭터→HUD→암전 (+[v63.10] 펀치·연출 3줄, +[v63.10.1] 숫자 오프셋) | 423 | 1 |
+| 26 | `js/draw.js` | 한 프레임 렌더 순서(draw) — 배경→구조물→캐릭터→HUD→암전 (+[v63.10.3] 머리 위 `[F]` 배지) | 445 | 1 |
 | 27 | `js/prologue.js` | 프롤로그 컷신(5장면)·타이틀 화면·이어하기·부팅(bootLoad) | 520 | 46 |
 | 28 | `js/editor.js` | DEV 맵 에디터 (상태·조이스틱 + 팔레트·배치·내보내기) — 아래 NOTE 참조 | 1462 | 100 |
 | 29 | `js/main.js` | 게임 루프·커스텀맵 로드·에디터 배선·⛶ 전체화면·첫 프레임 시작 | 726 | 3 |
@@ -445,7 +494,7 @@ chokgwi-yeon/
 
 ### `js/player.js` — 커맨드 무공 판정·키/터치 입력·이동·교대·기본 콤보·차지
 
-전역 69개: `COMMAND_ARTS`, `COMMAND_ORDER`, `COMMAND_LABEL`, `COMMAND_DESC`, `cmdLog`, `lastJoyToken`, `lastTapDir`, `lastCommandArt`, `heldUp`, `heldDown`, `JOY_OCT`, `joyQuantize`, `recordToken`, `clearCommandLog`, `matchDoubleRight`, `matchDownRight`, `matchUpTap`, `matchQuarterCircle`, `matchDoubleUp`, `resolveLightCommand`, `resolveHeavyCommand`, `hitFrontArc`, `runCommandArt`, `startParry`, `startSaeryeongCounter`, `tryParry`, `counterAttack`, `startRunAttack`, `updateRunState`, `spawnRunDust`, `updateRunDust`, `keys`, `justPressed`, `joyVec`, `ATTACK_KEYS`, `DIR_KEYS`, `attackTapPending`, `DODGE_TIME`, `DODGE_SPEED`, `DODGE_IFRAME`, `DODGE_CD`, `DODGE_FRAMES`, `startDodge`, `onAttackPress`, `onAttackRelease`, `PAD_RADIUS`, `padLayer`, `padRing`, `padDot`, `padId`, `padBlocked`, `padShow`, `padTrack`, `padRelease`, `bindBtn`, `interactBtn`, `spawnEffect`, `tagSwitch`, `forceTagToSaeryeong`, `canChainNow`, `pressLightAttack`, `currentHeavyKind`, `pressHeavyOrSpecial`, `startCharge`, `cancelCharge`, `releaseCharge`, `triggerChargeAttack`, `chargeAttackKangchan`, `chargeAttackSaeryeong`
+전역 70개: `pcUiBlocked` ([v63.10.3] PC 공격·상호작용 입력 가드), `COMMAND_ARTS`, `COMMAND_ORDER`, `COMMAND_LABEL`, `COMMAND_DESC`, `cmdLog`, `lastJoyToken`, `lastTapDir`, `lastCommandArt`, `heldUp`, `heldDown`, `JOY_OCT`, `joyQuantize`, `recordToken`, `clearCommandLog`, `matchDoubleRight`, `matchDownRight`, `matchUpTap`, `matchQuarterCircle`, `matchDoubleUp`, `resolveLightCommand`, `resolveHeavyCommand`, `hitFrontArc`, `runCommandArt`, `startParry`, `startSaeryeongCounter`, `tryParry`, `counterAttack`, `startRunAttack`, `updateRunState`, `spawnRunDust`, `updateRunDust`, `keys`, `justPressed`, `joyVec`, `ATTACK_KEYS`, `DIR_KEYS`, `attackTapPending`, `DODGE_TIME`, `DODGE_SPEED`, `DODGE_IFRAME`, `DODGE_CD`, `DODGE_FRAMES`, `startDodge`, `onAttackPress`, `onAttackRelease`, `PAD_RADIUS`, `padLayer`, `padRing`, `padDot`, `padId`, `padBlocked`, `padShow`, `padTrack`, `padRelease`, `bindBtn`, `interactBtn`, `spawnEffect`, `tagSwitch`, `forceTagToSaeryeong`, `canChainNow`, `pressLightAttack`, `currentHeavyKind`, `pressHeavyOrSpecial`, `startCharge`, `cancelCharge`, `releaseCharge`, `triggerChargeAttack`, `chargeAttackKangchan`, `chargeAttackSaeryeong`
 
 ### `js/combat.js` — 타격 판정·피격·적 원거리 공격·적 특수기
 
@@ -817,5 +866,19 @@ python3 -m http.server 8811 --bind 127.0.0.1 --directory .   # 저장소 루트�
       적 경련·피격 플래시·히트스톱·카메라 펀치·참격선·스파크·링·암전·잔상이 전부 이전과 같은 값
 - [ ] **[v63.10.2] 발바닥 앵커·그림자·튜닝 패널 회귀 없음** — `__v638.footProbe(...)` 의 `footDy −3~+2`,
       `setTune('kangchan','idle',{scale:1.10})` 이 정확히 1.10배, DEV 패널 `◀▶`·드롭다운이 그대로 동작
+- [ ] **[v63.10.3] 이동은 방향키만** — `ArrowLeft/Right/Up/Down` 은 걷고(`moveVx`·`moveVy` 생성),
+      `W`·`A`·`S`·`D` 는 **`moveVx`·`moveVy` 0 · `isMoving` false**(`W` 는 스킬2만 발동)
+- [ ] **[v63.10.3] `Space` 공격·차지** — 탭 4회 → `kc1→kc2→kc3→kc4`, **0.38초 미만 홀드는 평타**, 0.38초↑ 홀드는 `kc_charge` + 반달 검기 1발
+- [ ] **[v63.10.3] `Ctrl` 점프 · `Space` 는 점프하지 않는다** — `Ctrl` 로 `player.z` 상승, `Space` 로는 0 유지,
+      `Ctrl+R`·`Ctrl+W`·`Ctrl+T` 같은 브라우저 단축키가 막히지 않는다(점프 키에 `preventDefault` 없음)
+- [ ] **[v63.10.3] Q/W/E/R/T** — `Q` 스킬1(`kc_a1`) · `W` 스킬2(특수) · `E` 회피 · `R` 이기어검 · `T` 특수(↓ 다리걸기·↑ 반격·공중 발차기)
+- [ ] **[v63.10.3] 상호작용 `F`/`Enter`** — NPC·포탈 앞에서 둘 다 열린다. 대화창에서는 `Space`/`Enter` 가 **대사만** 넘기고,
+      대화를 닫은 `Enter` 가 같은 자리에서 상호작용을 **다시 열지 않는다**
+- [ ] **[v63.10.3] 입력 가드** — 대화 중 `Space` 홀드로 공격·검기가 나가지 않고, 모달(`.full-modal.open`)·프롤로그·타이틀이 떠 있을 때도 공격 0(`pcUiBlocked()`)
+- [ ] **[v63.10.3] 캔버스 `[F]` 배지** — 가까이 가면 주인공 머리 위에 노란 테두리 `[F]` 가 뜨고(픽셀 검사 200개 이상),
+      멀어지면 **0개**. DOM `#interact-prompt` 도 그대로 뜨고 같은 순간에 사라진다
+- [ ] **[v63.10.3] 모바일 5버튼 유지** — `780×310` 에서 공격·스킬1·스킬2·점프·회피 5개(56·49·49·37·39px), 무리 150×114(27.2%×36.7%),
+      `--ui-s 0.58` 그대로. 터치 탭 = 평타, 터치 홀드 = 차지 검기, 플로팅 패드 이동 정상
+- [ ] **[v63.10.3] 메뉴 도움말** — `☰ → ⚙️ 기타` 아래에 PC 키 안내 두 줄이 보이고, 낮은 가로 화면에서는 패널 안에서 스크롤된다
 - [ ] GitHub Pages(`https://frogkws747.github.io/chokgwi-yeon/`)에서 같은 항목 재확인
 

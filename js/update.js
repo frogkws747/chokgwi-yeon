@@ -59,14 +59,17 @@
       // [v34] 넘어진 동안에는 어떤 입력도 먹지 않는다 (기상 모션 우선)
       if (player.knockdownTimer <= 0 && !(player.castTimer > 0)) {   // [v42] 시전 중에는 스킬·점프·교대 입력도 잠근다
         // [v25] 공격 키는 keydown에서 모으기 시작하고 keyup에서 판정하므로 여기서 바로 때리지 않는다
-        if (justPressed["KeyK"] || justPressed["KeyX"]) pressHeavyOrSpecial();
+        // [v63.10.3] PC 키 배정 — Q 스킬1 · W 스킬2 · E 회피 · R 이기어검 · T 특수(다리걸기/반격)
         if (justPressed["KeyQ"]) castComboSlot(0);
-        if (justPressed["KeyE"]) castComboSlot(1);
+        if (justPressed["KeyW"]) castComboSlot(1);
+        if (justPressed["KeyE"]) startDodge();
         if (justPressed["KeyR"]) castYiGiSword();   // [v42] 이기어검술 (강찬 전용)
+        if (justPressed["KeyT"]) pressHeavyOrSpecial();
         if (justPressed["ShiftLeft"] || justPressed["Tab"]) tagSwitch();
-        if (justPressed["Space"] && player.z === 0) { player.vz = TUNING.jumpVel; player.moveVx = 0; player.moveVy = 0; player.moveStopRate = 0; SFX.playSlash(310, 0.08); }   // [v63.9] 점프 전환 시 잔여 감속 캔슬
-        if (justPressed["KeyC"] || justPressed["KeyL"]) startDodge();   // [v63.1] 회피
-        if (justPressed["KeyF"] && state.nearbyInteract) state.nearbyInteract.action();
+        // [v63.10.3] 점프는 Ctrl — Space 는 공격/차지로 돌아갔다
+        if ((justPressed["ControlLeft"] || justPressed["ControlRight"]) && player.z === 0) { player.vz = TUNING.jumpVel; player.moveVx = 0; player.moveVy = 0; player.moveStopRate = 0; SFX.playSlash(310, 0.08); }   // [v63.9] 점프 전환 시 잔여 감속 캔슬
+        // [v63.10.3] 상호작용은 F 또는 Enter (대사 넘기기 Enter 와는 모드로 구분된다)
+        if ((justPressed["KeyF"] || justPressed["Enter"] || justPressed["NumpadEnter"]) && state.nearbyInteract) state.nearbyInteract.action();
       }
 
       if (player.isCharging) player.chargeTime = Math.min(3, player.chargeTime + dt);   // [v25] 기 모으기
@@ -147,10 +150,11 @@
         if (player.attackTimer <= 0) player.attackKind = null;
       } else if (player.hurtTimer <= 0 && player.knockdownTimer <= 0 && !(player.castTimer > 0)) {
         let mx = joyVec.x, my = joyVec.y;
-        if (keys["KeyA"] || keys["ArrowLeft"]) mx -= 1;
-        if (keys["KeyD"] || keys["ArrowRight"]) mx += 1;
-        if (keys["KeyW"] || keys["ArrowUp"]) my -= 1;
-        if (keys["KeyS"] || keys["ArrowDown"]) my += 1;
+        // [v63.10.3] 이동은 방향키 전용 — WASD(KeyA·KeyD·KeyW·KeyS)는 이동에서 뺐다
+        if (keys["ArrowLeft"]) mx -= 1;
+        if (keys["ArrowRight"]) mx += 1;
+        if (keys["ArrowUp"]) my -= 1;
+        if (keys["ArrowDown"]) my += 1;
         const mag = Math.hypot(mx, my);
         // [v63.9] 이동은 '속도'로 굴린다 — 방향을 떼면 남은 속도가 약 0.09초 동안 일정한 마찰로 줄며 미끄러진다
         if (mag > 0.05) {
